@@ -1,33 +1,31 @@
-export type SheetsConnectionMode = 'api-v4' | 'public-csv';
-
+/**
+ * Resultado del cruce entre la tienda mencionada en el audio y la pestaña `Supervisores`.
+ * - `matched`: coincidencia encontrada en Google Sheets.
+ * - `no-store`: no se mencionó ninguna tienda en el audio.
+ * - `not-found-in-sheet`: se mencionó una tienda que no figura en `Supervisores`.
+ * - `sheet-not-configured`: no hay directorio ni credenciales de Google Sheets disponibles.
+ */
 export type SupervisorMatchStatus =
   | 'matched'
   | 'no-store'
   | 'not-found-in-sheet'
   | 'sheet-not-configured';
 
+/** Estado de persistencia del reporte dentro de la pestaña `Registro` en Google Sheets. */
 export type SheetsSyncStatus = 'synced' | 'pending' | 'error';
 
+/** Nivel de prioridad sugerido por Gemini para la atención del reporte en Sostenibilidad. */
 export type SustainabilityPriority = 'Alta' | 'Media' | 'Baja';
 
-export interface AppConfig {
-  geminiApiKey: string;
-  geminiModel: string;
-  sheetsMode: SheetsConnectionMode;
-  googleSheetsId: string;
-  googleSheetsApiKey: string;
-  googleOAuthClientId: string;
-  googleOAuthToken: string;
-  supervisorsSheetName: string;
-  registroSheetName: string;
-}
-
+/** Fila normalizada proveniente de la pestaña `Supervisores` (`TIENDA`, `SUPERVISOR`). */
 export interface StoreSupervisorEntry {
   tienda: string;
   supervisor: string;
+  /** Nombre preprocesado sin prefijos (`TJV`/`TVJ`) ni tildes para emparejamiento difuso. */
   normalizedTienda: string;
 }
 
+/** Resultado del algoritmo de búsqueda de supervisor en el directorio de tiendas. */
 export interface SupervisorLookupResult {
   supervisorTienda: string;
   status: SupervisorMatchStatus;
@@ -35,6 +33,7 @@ export interface SupervisorLookupResult {
   matchConfidence?: number;
 }
 
+/** Archivo de audio cargado o grabado en vivo desde el navegador listo para analizarse. */
 export interface AudioInputData {
   blob: Blob;
   fileName: string;
@@ -42,9 +41,11 @@ export interface AudioInputData {
   sizeBytes: number;
   durationSeconds?: number;
   source: 'upload' | 'recording';
+  /** URL temporal creada con `URL.createObjectURL`; debe liberarse al reemplazar o destruir. */
   objectUrl: string;
 }
 
+/** Estructura JSON estricta exigida al modelo Gemini mediante `responseSchema`. */
 export interface GeminiAudioAnalysisPayload {
   transcripcion: string;
   resumen: string;
@@ -54,8 +55,11 @@ export interface GeminiAudioAnalysisPayload {
   prioridad: SustainabilityPriority;
 }
 
+/** Ficha completa de un reporte de Sostenibilidad Procafecol almacenada en `Registro` y caché local. */
 export interface SustainabilityReport {
+  /** Identificador único secuencial por día, ej. `JV-SOST-20261210-001`. */
   id: string;
+  /** Marca de tiempo local estricta en formato `AAAA/MM/DD:HH:MM:SS`. */
   fecha: string;
   transcripcion: string;
   resumen: string;
