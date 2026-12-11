@@ -88,10 +88,12 @@ export function normalizeMentionedStore(rawStore: string | null | undefined): st
   return trimmed;
 }
 
+/** Indica si el nombre de tienda normalizado corresponde a una ausencia de mención. */
 export function isNoStoreMentioned(storeName: string): boolean {
   return normalizeMentionedStore(storeName) === NO_STORE_SENTINEL;
 }
 
+/** Convierte un tamaño en bytes a una cadena legible (`B`, `KB`, `MB`). */
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) {
     return `${bytes} B`;
@@ -103,6 +105,7 @@ export function formatBytes(bytes: number): string {
   return `${(kb / 1024).toFixed(2)} MB`;
 }
 
+/** Formatea una duración en segundos al formato `MM:SS`. */
 export function formatDuration(seconds: number | undefined): string {
   if (seconds === undefined || Number.isNaN(seconds) || seconds < 0) {
     return '--:--';
