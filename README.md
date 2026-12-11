@@ -1,6 +1,6 @@
 <!-- Banner Principal Animado en Paleta Oficial Juan Valdez (#D70021) -->
 <p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:8c0015,100:d70021&height=200&section=header&text=Juan%20Valdez%C2%AE%20Sostenibilidad%20IA&fontSize=34&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Asistente%20Multimodal%20de%20Voz%20para%20Procafecol%20S.A.&descSize=16&descAlignY=58" alt="Banner Juan Valdez Sostenibilidad IA" width="100%" />
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:8c0015,100:d70021&height=200&section=header&text=Juan%20Valdez%C2%AE%20Sostenibilidad%20IA&fontSize=34&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Reportes%20de%20Visitas%20e%20Incidencias%20%C2%B7%20%C3%81rea%20de%20Sostenibilidad%20Procafecol&descSize=16&descAlignY=58" alt="Banner Juan Valdez Sostenibilidad IA" width="100%" />
 </p>
 
 <p align="center">
@@ -30,12 +30,16 @@
   <tr>
     <td width="62%" valign="top">
       <p>
-        Aplicación web <strong>Mobile-First</strong> construida para el <strong>Área de Sostenibilidad de Procafecol S.A. (Juan Valdez®)</strong>. Permite a baristas, administradores y auditores en tienda grabar notas de voz o subir audios desde cualquier celular para transformarlos automáticamente en registros estructurados de seguimiento ambiental y operativo.
+        Aplicación web <strong>Mobile-First</strong> desarrollada específicamente para <strong>supervisores y profesionales del Área de Sostenibilidad de Procafecol S.A. (Juan Valdez®)</strong>. Está diseñada como herramienta de campo para usar durante las <strong>visitas a tiendas</strong>, permitiendo grabar notas de voz o cargar audios para documentar <strong>incidencias</strong> o el <strong>estado general de sostenibilidad</strong> de cada punto de venta de manera ágil y estandarizada.
       </p>
+      <blockquote>
+        <strong>Importante sobre el flujo de usuario:</strong> este aplicativo <strong>no está dirigido al personal operativo de las tiendas</strong>, sino exclusivamente al equipo de Sostenibilidad y supervisores que realizan recorridos, auditorías o visitas de seguimiento y necesitan centralizar sus hallazgos en Google Sheets sin digitar formularios extensos desde el celular.
+      </blockquote>
       <ul>
-        <li>🎙️ <strong>Grabación directa en móvil (1-tap):</strong> botón central optimizado para uso en campo mediante <code>MediaRecorder</code> Web API.</li>
-        <li>🧠 <strong>IA Multimodal con contexto vivo:</strong> antes de analizar el audio, el backend consulta el catálogo actualizado de tiendas y se lo pasa a <strong>Gemini 2.5 Flash</strong>.</li>
-        <li>🔎 <strong>Cruce inteligente de supervisores:</strong> normaliza prefijos (<code>TJV</code>, <code>TVJ</code>, <code>CC</code>), tildes y variaciones tipográficas con distancia de Levenshtein + similitud de Jaccard.</li>
+        <li>👥 <strong>Enfocado en visitas de campo:</strong> pensado para que el supervisor o analista de Sostenibilidad reporte por voz novedades ambientales, incidencias o estado de cumplimiento al recorrer cada tienda.</li>
+        <li>🎙️ <strong>Grabación directa en móvil (1-tap):</strong> botón central optimizado para captura inmediata mediante <code>MediaRecorder</code> Web API o carga de notas de voz grabadas durante la visita.</li>
+        <li>🧠 <strong>IA Multimodal con catálogo vivo de tiendas:</strong> antes de analizar el audio, el backend lee la pestaña <code>Supervisores</code> y le entrega el listado oficial a <strong>Gemini 2.5 Flash</strong> para identificar la tienda evaluada (o marcar <code>"Sin tienda mencionada"</code> en reportes transversales).</li>
+        <li>🔎 <strong>Asignación automática de responsable (<code>SUPERVISOR TIENDA</code>):</strong> normaliza prefijos (<code>TJV</code>, <code>TVJ</code>, <code>CC</code>), tildes y variaciones del lenguaje hablado con distancia de Levenshtein + similitud de Jaccard para vincular automáticamente la tienda visitada con su supervisor asignado.</li>
         <li>🔐 <strong>Seguridad Cero-Secretos en el navegador:</strong> ni la <code>GEMINI_API_KEY</code> ni la llave privada de Google Cloud se exponen en el frontend compilado.</li>
       </ul>
     </td>
@@ -44,6 +48,14 @@
     </td>
   </tr>
 </table>
+
+### 📋 Escenarios Reales de Uso en Visitas de Campo
+
+| Escenario durante la visita | Qué dicta el Supervisor / Área de Sostenibilidad | Resultado automático en `Registro` |
+| :--- | :--- | :--- |
+| **🚨 Reporte de Incidencia** | *"Estoy de visita en la tienda Marriott, el punto ecológico de barra tiene la bolsa verde dañada y falta señalización de residuos..."* | Identifica `TJV MARRIOT`, cruza al supervisor responsable (`Yeferson Acosta`), redacta resumen ejecutivo y lista acciones correctivas en `SIGUIENTES PASOS`. |
+| **✅ Reporte de Estado de Visita** | *"Revisión mensual en Puente Aéreo: separación de borra de café al día, vasos reutilizables activos y sin novedades..."* | Identifica `TVJ PUENTE AEREO`, asigna su supervisor (`Diana Pinzon`), deja trazabilidad histórica con fecha exacta `AAAA/MM/DD:HH:MM:SS`. |
+| **📣 Reporte General sin Tienda** | *"Recordatorio para la campaña regional de empaques compostables del próximo mes..."* | Detecta que no se evaluó una sede puntual, registra `"Sin tienda mencionada"` y conserva los siguientes pasos en la bitácora del área. |
 
 ---
 
@@ -118,24 +130,24 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    actor U as Usuario en Tienda (Móvil)
+    actor U as Supervisor / Área de Sostenibilidad (Móvil)
     participant A as Angular Frontend
     participant F as Netlify Function (/api/analyze)
     participant S as Google Sheets (Supervisores & Registro)
     participant G as Gemini 2.5 Flash
 
-    U->>A: Toca el botón rojo y graba / sube audio
+    U->>A: En visita a tienda, graba o sube reporte de incidencia/estado
     A->>F: POST /api/analyze (audioBase64 + mimeType)
     F->>S: Lee rango Supervisores!A:B (Cuenta de Servicio)
     S-->>F: Listado vivo TIENDA → SUPERVISOR
     F->>G: Envía audio + catálogo Supervisores + responseSchema
     G-->>F: JSON estricto (transcripcion, resumen, pasos, tienda)
     F->>S: Lee IDs de Registro!A:G para evitar colisiones
-    Note over F: Genera ID (JV-SOST-AAAAMMDD-NNN)<br/>Fecha local AAAA/MM/DD:HH:MM:SS<br/>Cruza TIENDA → SUPERVISOR
+    Note over F: Genera ID (JV-SOST-AAAAMMDD-NNN)<br/>Fecha local AAAA/MM/DD:HH:MM:SS<br/>Cruza TIENDA visitada → SUPERVISOR TIENDA
     F->>S: POST Registro!A:G:append (7 columnas)
     S-->>F: HTTP 200 (Fila persistida)
     F-->>A: Ficha completa + estado "synced"
-    A-->>U: Muestra resultado e actualiza Estadísticas y Reportes
+    A-->>U: Muestra resultado y actualiza Estadísticas y Reportes
 ```
 
 ---
@@ -143,9 +155,9 @@ sequenceDiagram
 ## 💡 Decisiones de Ingeniería y Buenas Prácticas
 
 1. **¿Por qué Cuenta de Servicio en Serverless y no directamente desde Angular?**
-   Google bloquea CORS en `https://oauth2.googleapis.com/token` para llamadas directas desde navegadores y exige proteger la llave privada (`private_key`). Encapsular la firma JWT RS256 en [`netlify/functions/lib/google-auth.mjs`](netlify/functions/lib/google-auth.mjs) permite que cualquier tienda opere desde su celular sin iniciar sesión con Google ni exponer secretos.
-2. **Emparejamiento tolerante a lenguaje hablado colombiano ([`store-matcher.ts`](src/app/utils/store-matcher.ts)):**
-   En campo los colaboradores dicen *"tienda Marriott"*, *"Puente Aéreo"*, *"la 1959"* o *"Floresta"*, mientras que en Sheets figuran como `TJV MARRIOT`, `TVJ PUENTE AEREO`, `TVJ 1959` o `TVJ FLORESTA`. El algoritmo normaliza diacríticos, remueve prefijos operativos (`TJV`, `TVJ`, `JV`, `Tienda`, `C.C.`) y combina coincidencia exacta, subcadenas, Jaccard y distancia de Levenshtein, además de pasar el catálogo completo dentro del `systemInstruction` de Gemini.
+   Google bloquea CORS en `https://oauth2.googleapis.com/token` para llamadas directas desde navegadores y exige proteger la llave privada (`private_key`). Encapsular la firma JWT RS256 en [`netlify/functions/lib/google-auth.mjs`](netlify/functions/lib/google-auth.mjs) permite que los supervisores y especialistas del Área de Sostenibilidad operen desde cualquier celular durante sus visitas de campo sin iniciar sesión con Google ni exponer secretos.
+2. **Emparejamiento tolerante a dictado natural en visitas ([`store-matcher.ts`](src/app/utils/store-matcher.ts)):**
+   Al terminar o recorrer una tienda, el supervisor o gestor de Sostenibilidad suele dictar frases naturales como *"visité la tienda Marriott"*, *"en Puente Aéreo hay una novedad..."*, *"la 1959"* o *"Floresta"*, mientras que en Sheets figuran como `TJV MARRIOT`, `TVJ PUENTE AEREO`, `TVJ 1959` o `TVJ FLORESTA`. El algoritmo normaliza diacríticos, remueve prefijos operativos (`TJV`, `TVJ`, `JV`, `Tienda`, `C.C.`) y combina coincidencia exacta, subcadenas, Jaccard y distancia de Levenshtein, además de pasar el catálogo completo dentro del `systemInstruction` de Gemini.
 3. **Resiliencia Offline / Cola de Reintentos:**
    Si se pierde conectividad momentáneamente al escribir en Google Sheets, la ficha analizada queda almacenada localmente (`localStorage`) con estado `Pendiente` para reintentar su subida a `Registro` con un toque desde **Reportes**.
 4. **Cero dependencias pesadas en el backend:**
@@ -264,8 +276,8 @@ npm test -- --watch=false     # Ejecuta la suite unitaria en Vitest
       <img src="https://media.giphy.com/media/L1R1tvI9svkIWwpVYr/giphy.gif" width="180" alt="Tech Animation" />
     </td>
     <td>
-      <h3>Desarrollado para Sostenibilidad Procafecol · Juan Valdez®</h3>
-      <p>Proyecto full-stack serverless diseñado con foco en <strong>experiencia móvil en campo</strong>, <strong>código limpio tipado</strong>, <strong>pruebas automatizadas</strong> y <strong>arquitectura segura sin exposición de credenciales</strong>.</p>
+      <h3>Desarrollado para el Área de Sostenibilidad y Supervisores · Juan Valdez® (Procafecol)</h3>
+      <p>Proyecto full-stack serverless orientado a <strong>visitas de campo y seguimiento de incidencias/estado en tiendas</strong>, con interfaz <strong>Mobile-First</strong>, código limpio tipado, pruebas automatizadas y <strong>arquitectura segura sin exposición de credenciales</strong>.</p>
     </td>
   </tr>
 </table>
