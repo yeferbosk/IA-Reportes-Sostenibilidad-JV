@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
 
@@ -5,6 +6,7 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [provideHttpClient()],
     }).compileComponents();
   });
 
@@ -14,10 +16,13 @@ describe('App', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should render title', async () => {
+  it('should render Juan Valdez Sostenibilidad Procafecol header', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, juan-valdez-sostenibilidad');
+    expect(compiled.querySelector('h1')?.textContent).toContain('Juan Valdez');
+    expect(compiled.textContent).toContain('IA Sostenibilidad Procafecol');
+    const logo = compiled.querySelector<HTMLImageElement>('img.brand-logo-img');
+    expect(logo?.getAttribute('src')).toBe('assets/logo_juan_valdez.png');
   });
 });
