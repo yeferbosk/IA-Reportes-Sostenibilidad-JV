@@ -1,12 +1,58 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { AudioAnalyzerComponent } from './components/audio-analyzer/audio-analyzer';
+import { ReportHistoryComponent } from './components/report-history/report-history';
+import { StatsPanelComponent } from './components/stats-panel/stats-panel';
+import { StoreDirectoryComponent } from './components/store-directory/store-directory';
+import { ConfigService } from './services/config.service';
+import { ReportHistoryService } from './services/report-history.service';
+import { SheetsService } from './services/sheets.service';
+
+type ActiveTab = 'audio' | 'reports' | 'stats' | 'directory';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet],
+  standalone: true,
+  imports: [
+    AudioAnalyzerComponent,
+    ReportHistoryComponent,
+    StatsPanelComponent,
+    StoreDirectoryComponent,
+  ],
   templateUrl: './app.html',
-  styleUrl: './app.scss'
+  styleUrl: './app.scss',
 })
-export class App {
-  protected readonly title = signal('juan-valdez-sostenibilidad');
+export class App implements OnInit {
+  protected readonly configService = inject(ConfigService);
+  protected readonly sheetsService = inject(SheetsService);
+  protected readonly reportHistory = inject(ReportHistoryService);
+
+  protected readonly activeTab = signal<ActiveTab>('audio');
+
+  ngOnInit(): void {
+    void this.initializeBackendData();
+  }
+
+  protected openAudioWithSelectedReport(): void {
+    this.activeTab.set('audio');
+  }
+
+  private async initializeBackendData(): Promise<void> {
+    const health = await this.configService.loadServerHealth();
+    if (!health?.sheetsConfigured) {
+      return;
+    }
+
+    try {
+      await this.sheetsService.syncDirectory();
+      this.reportHistory.recalculateSupervisors();
+    } catch {
+      // El detalle de conexión se muestra en Tiendas si falla.
+    }
+
+    try {
+      await this.reportHistory.syncRegistroFromSheets();
+    } catch {
+      // Mantiene caché local si Registro aún no responde.
+    }
+  }
 }
