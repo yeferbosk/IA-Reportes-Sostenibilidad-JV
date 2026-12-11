@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Motor de normalización, emparejamiento difuso de tiendas y mapeo
+ * tabular entre Google Sheets / CSV y los modelos de dominio de Sostenibilidad.
+ */
 import {
   StoreSupervisorEntry,
   SupervisorLookupResult,
@@ -5,6 +9,10 @@ import {
 } from '../models/sustainability.models';
 import { isNoStoreMentioned, normalizeMentionedStore } from './formatters';
 
+/**
+ * Palabras operativas y prefijos frecuentes en puntos Juan Valdez® que aportan
+ * ruido al comparar nombres hablados en voz frente a códigos del directorio.
+ */
 const STORE_NOISE_WORDS = new Set([
   'tienda',
   'tiendas',
@@ -30,6 +38,7 @@ const STORE_NOISE_WORDS = new Set([
   'en',
 ]);
 
+/** Normaliza encabezados de columnas (sin tildes, minúsculas y espacios simples). */
 function normalizeHeader(value: string): string {
   return value
     .toLowerCase()
@@ -64,6 +73,10 @@ export function normalizeStoreText(value: string, stripNoise = true): string {
   return filteredTokens.length > 0 ? filteredTokens.join(' ') : base;
 }
 
+/**
+ * Calcula la distancia de edición (Levenshtein) entre dos cadenas normalizadas
+ * usando programación dinámica con complejidad espacial O(n).
+ */
 function levenshteinDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
@@ -86,6 +99,10 @@ function levenshteinDistance(a: string, b: string): number {
   return prev[n];
 }
 
+/**
+ * Calcula una puntuación de similitud en el rango [0, 1] combinando igualdad exacta,
+ * contención de subcadenas, solapamiento de tokens y similitud por Levenshtein.
+ */
 function computeStoreSimilarity(queryNorm: string, candidateNorm: string): number {
   if (!queryNorm || !candidateNorm) {
     return 0;
@@ -261,6 +278,10 @@ export function mapRowsToStoreSupervisors(rows: string[][]): StoreSupervisorEntr
   return entries;
 }
 
+/**
+ * Descompone la celda `SIGUIENTES PASOS` de Sheets (multilínea o separada por `|`)
+ * en una lista limpia de acciones sin numeración inicial redundante.
+ */
 function splitSiguientesPasosText(raw: string): string[] {
   const clean = raw.trim();
   if (!clean) return [];

@@ -1,7 +1,13 @@
+/**
+ * @fileoverview Utilidades de formateo para fechas, identificadores, nombres de tienda
+ * y métricas de audio en el dominio Sostenibilidad Procafecol.
+ */
 import { SustainabilityReport } from '../models/sustainability.models';
 
+/** Valor canónico exigido cuando un audio no menciona ninguna tienda Juan Valdez®. */
 const NO_STORE_SENTINEL = 'Sin tienda mencionada';
 
+/** Rellena enteros positivos menores a 10 con un cero a la izquierda (2 dígitos). */
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
