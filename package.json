@@ -3,9 +3,14 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
+    "env:sync": "node scripts/sync-env.mjs",
+    "prestart": "node scripts/sync-env.mjs",
+    "start": "node scripts/dev.mjs",
+    "api": "node scripts/local-functions-server.mjs",
+    "prebuild": "node scripts/sync-env.mjs",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
+    "pretest": "node scripts/sync-env.mjs",
     "test": "ng test"
   },
   "prettier": {
