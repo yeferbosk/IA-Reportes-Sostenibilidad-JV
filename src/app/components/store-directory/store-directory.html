@@ -1,0 +1,113 @@
+<div class="directory-layout">
+  <section class="jv-card">
+    <div class="jv-card-header header-wrap">
+      <div>
+        <span class="badge badge-red">Google Sheets · Pestaña Supervisores</span>
+        <h2 class="section-heading">Tiendas y Supervisores</h2>
+        <p class="section-sub">
+          Fuente activa: <strong>{{ sheetsService.sourceLabel() }}</strong>
+          @if (sheetsService.lastSyncedAt(); as synced) {
+            · Última sincronización: <span class="mono">{{ synced }}</span>
+          }
+        </p>
+      </div>
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          [disabled]="sheetsService.loading()"
+          (click)="syncFromGoogleSheets()"
+        >
+          @if (sheetsService.loading()) {
+            <span class="spinner"></span>
+          }
+          Sincronizar Supervisores
+        </button>
+      </div>
+    </div>
+
+    <div class="jv-card-body body-stack">
+      @if (localFeedback(); as fb) {
+        <div class="alert" [class.alert-success]="fb.type === 'success'" [class.alert-error]="fb.type === 'error'">
+          {{ fb.text }}
+        </div>
+      }
+
+      @if (sheetsService.error(); as sheetErr) {
+        <div class="alert alert-error">{{ sheetErr }}</div>
+      }
+
+      <!-- Probador rápido de coincidencia -->
+      <div class="tester-box">
+        <div class="field-group tester-input">
+          <label class="field-label" for="storeTester">Probar búsqueda de tienda → supervisor</label>
+          <input
+            id="storeTester"
+            class="field-input"
+            type="text"
+            [ngModel]="testStoreInput()"
+            (ngModelChange)="testStoreInput.set($event)"
+            placeholder="Ej: Marriott, Puente Aéreo, 1959, Floresta..."
+          />
+        </div>
+        @if (testLookupResult(); as res) {
+          <div class="tester-result">
+            <span class="tester-label">Supervisor:</span>
+            <strong>{{ res.supervisorTienda }}</strong>
+            @if (res.matchedSheetStoreName) {
+              <span class="badge badge-green">
+                {{ res.matchedSheetStoreName }}
+                @if (res.matchConfidence) {
+                  ({{ (res.matchConfidence * 100).toFixed(0) }}%)
+                }
+              </span>
+            } @else {
+              <span class="badge badge-amber">{{ res.status }}</span>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Buscador y tabla -->
+      <div class="table-toolbar">
+        <input
+          class="field-input search-input"
+          type="search"
+          [ngModel]="searchTerm()"
+          (ngModelChange)="searchTerm.set($event)"
+          placeholder="Filtrar por tienda o supervisor..."
+        />
+        <span class="badge badge-neutral">
+          {{ filteredEntries().length }} de {{ sheetsService.entries().length }} tiendas
+        </span>
+      </div>
+
+      @if (filteredEntries().length > 0) {
+        <div class="table-scroll">
+          <table class="jv-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Tienda</th>
+                <th>Supervisor</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of filteredEntries(); track item.tienda; let idx = $index) {
+                <tr>
+                  <td class="mono muted-cell">{{ idx + 1 }}</td>
+                  <td><strong>{{ item.tienda }}</strong></td>
+                  <td>{{ item.supervisor }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="empty-state">
+          <p>No hay registros de tiendas cargados para mostrar.</p>
+        </div>
+      }
+    </div>
+  </section>
+</div>

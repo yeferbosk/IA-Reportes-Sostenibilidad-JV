@@ -1,0 +1,56 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ReportHistoryService } from '../../services/report-history.service';
+import { SheetsService } from '../../services/sheets.service';
+
+@Component({
+  selector: 'app-store-directory',
+  standalone: true,
+  imports: [FormsModule],
+  templateUrl: './store-directory.html',
+  styleUrl: './store-directory.scss',
+})
+export class StoreDirectoryComponent {
+  protected readonly sheetsService = inject(SheetsService);
+  private readonly reportHistory = inject(ReportHistoryService);
+
+  protected readonly searchTerm = signal('');
+  protected readonly testStoreInput = signal('');
+  protected readonly localFeedback = signal<{ type: 'success' | 'error'; text: string } | null>(
+    null,
+  );
+
+  protected readonly filteredEntries = computed(() => {
+    const q = this.searchTerm().trim().toLowerCase();
+    const list = this.sheetsService.entries();
+    if (!q) return list;
+    return list.filter(
+      (item) =>
+        item.tienda.toLowerCase().includes(q) ||
+        item.supervisor.toLowerCase().includes(q),
+    );
+  });
+
+  protected readonly testLookupResult = computed(() => {
+    const query = this.testStoreInput().trim();
+    if (!query) return null;
+    return this.sheetsService.lookupSupervisor(query);
+  });
+
+  protected async syncFromGoogleSheets(): Promise<void> {
+    this.localFeedback.set(null);
+    try {
+      const rows = await this.sheetsService.syncDirectory();
+      this.reportHistory.recalculateSupervisors();
+      this.localFeedback.set({
+        type: 'success',
+        text: `Sincronización completada: ${rows.length} tiendas y supervisores actualizados.`,
+      });
+    } catch (err) {
+      this.localFeedback.set({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Error sincronizando Google Sheets.',
+      });
+    }
+  }
+}

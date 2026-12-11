@@ -1,0 +1,131 @@
+.directory-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.header-wrap {
+  flex-wrap: wrap;
+}
+
+.section-heading {
+  margin: 8px 0 4px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.section-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--jv-ink-muted);
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.file-btn {
+  cursor: pointer;
+}
+
+.body-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tester-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--jv-red-tint);
+  border: 1px solid rgba(215, 0, 33, 0.16);
+}
+
+.tester-input {
+  flex: 1 1 280px;
+}
+
+.tester-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--jv-white);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--jv-border);
+  font-size: 0.88rem;
+}
+
+.tester-label {
+  color: var(--jv-ink-muted);
+}
+
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.search-input {
+  max-width: 360px;
+}
+
+.table-scroll {
+  max-height: 440px;
+  overflow: auto;
+  border: 1px solid var(--jv-border);
+  border-radius: var(--radius-md);
+}
+
+.jv-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+
+  th {
+    position: sticky;
+    top: 0;
+    background: var(--jv-surface-alt);
+    color: var(--jv-ink);
+    text-align: left;
+    font-weight: 700;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--jv-border);
+  }
+
+  td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--jv-border);
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  tr:hover td {
+    background: var(--jv-red-tint);
+  }
+}
+
+.muted-cell {
+  width: 54px;
+  color: var(--jv-ink-muted);
+  font-size: 0.8rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 36px 16px;
+  border: 1px dashed var(--jv-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--jv-ink-muted);
+}
