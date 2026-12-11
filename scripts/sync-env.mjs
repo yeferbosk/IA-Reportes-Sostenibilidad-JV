@@ -1,7 +1,7 @@
 /**
- * @fileoverview Script prebuild/prestart que extrae únicamente metadatos públicos
- * no sensibles desde `.env` o variables de Netlify para generar
- * `src/environments/environment.generated.ts`. Las llaves secretas nunca llegan al cliente.
+ * @fileoverview Script prebuild/prestart que verifica en servidor la presencia de
+ * variables críticas sin inyectar valores ni IDs de `.env`/Netlify dentro del bundle
+ * compilado de Angular (`dist/`).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,18 +11,16 @@ const rootDir = process.cwd();
 const outputPath = path.join(rootDir, 'src', 'environments', 'environment.generated.ts');
 const env = loadServerEnv(rootDir);
 
-// Solo metadatos públicos no sensibles; las claves quedan en Netlify Functions / .env.
-const publicMeta = {
-  geminiModel: env.geminiModel || 'gemini-2.5-flash',
-  googleSheetsId: env.googleSheetsId,
-  supervisorsSheetName: env.supervisorsSheetName,
-  registroSheetName: env.registroSheetName,
-};
-
-const fileContent = `// Archivo generado automáticamente por scripts/sync-env.mjs (sin secretos).
-export const envConfig = ${JSON.stringify(publicMeta, null, 2)} as const;
+// Ninguna variable de entorno (ni IDs ni llaves) se embebe en el cliente compilado;
+// Angular consulta todo dinámicamente vía `/api/*` en runtime.
+const fileContent = `// Archivo generado automáticamente por scripts/sync-env.mjs (cero variables embebidas).
+export const envConfig = {
+  apiBaseUrl: '/api',
+} as const;
 `;
 
 fs.mkdirSync(path.dirname(outputPath), { recursive: true });
 fs.writeFileSync(outputPath, fileContent, 'utf8');
-console.log('[sync-env] Metadatos sincronizados en src/environments/environment.generated.ts');
+console.log(
+  `[sync-env] Preflight OK (Gemini: ${env.geminiApiKey ? 'configurado' : 'pendiente'}, Sheets ID: ${env.googleSheetsId ? 'configurado' : 'pendiente'})`,
+);

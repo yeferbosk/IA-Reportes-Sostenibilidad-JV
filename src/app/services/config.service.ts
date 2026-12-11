@@ -28,14 +28,14 @@ export class ConfigService {
   private readonly _health = signal<ServerHealthStatus>({
     ok: false,
     geminiConfigured: false,
-    geminiModel: environment.geminiModel || 'gemini-2.5-flash',
+    geminiModel: '',
     sheetsConfigured: false,
     serviceAccountEmail: '',
     hasPrivateKey: false,
     serviceAccountSource: null,
-    googleSheetsId: environment.googleSheetsId,
-    supervisorsSheetName: environment.supervisorsSheetName || 'Supervisores',
-    registroSheetName: environment.registroSheetName || 'Registro',
+    googleSheetsId: '',
+    supervisorsSheetName: '',
+    registroSheetName: '',
   });
 
   private readonly _healthLoaded = signal(false);
@@ -59,7 +59,7 @@ export class ConfigService {
   async loadServerHealth(): Promise<ServerHealthStatus | null> {
     try {
       const status = await firstValueFrom(
-        this.http.get<ServerHealthStatus>('/api/health'),
+        this.http.get<ServerHealthStatus>(`${environment.apiBaseUrl}/health`),
       );
       this._health.set(status);
       this._apiReachable.set(true);

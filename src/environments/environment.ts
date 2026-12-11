@@ -1,21 +1,14 @@
 /**
- * @fileoverview Configuración pública de entorno para compilaciones estándar/producción.
+ * @fileoverview Configuración de entorno del cliente Angular para producción.
  *
- * Los valores se resuelven desde `environment.generated.ts` (autogenerado por
- * `scripts/sync-env.mjs`) y nunca incluyen credenciales privadas ni secretos de servidor.
+ * No embebe identificadores, modelos ni credenciales de `.env` o Netlify: toda la
+ * configuración operativa se resuelve en runtime mediante las funciones serverless `/api/*`.
  */
 import { envConfig } from './environment.generated';
 
-/** Parámetros públicos de la aplicación Angular expuestos en el bundle cliente. */
+/** Parámetros públicos estáticos del cliente Angular. */
 export const environment = {
-  production: false,
-  /** Modelo Gemini por defecto usado en análisis de audio. */
-  geminiModel: envConfig.geminiModel || 'gemini-2.5-flash',
-  /** ID del documento Google Sheets que almacena las pestañas Supervisores y Registro. */
-  googleSheetsId:
-    envConfig.googleSheetsId || '1eOIR8vvEu6YZegCdzRTxxAUEt95-GPidWNFIXMVg630',
-  /** Nombre de la pestaña maestra con el catálogo de tiendas y supervisores. */
-  supervisorsSheetName: envConfig.supervisorsSheetName || 'Supervisores',
-  /** Nombre de la pestaña transaccional donde se persisten los reportes analizados. */
-  registroSheetName: envConfig.registroSheetName || 'Registro',
+  production: true,
+  /** Prefijo relativo de las funciones Netlify (`/api/health`, `/api/analyze`, `/api/supervisores`, `/api/registro`). */
+  apiBaseUrl: envConfig.apiBaseUrl,
 };
