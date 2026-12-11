@@ -55,9 +55,9 @@
       <!-- Texto contextual dinámico según el estado actual de grabación o IA -->
       <p class="mic-helper">
         @if (isRecording()) {
-          Escuchando... Menciona la tienda y el reporte de sostenibilidad.
+          Escuchando... Menciona la tienda visitada y la incidencia o estado.
         } @else if (isBusy()) {
-          Consultando Supervisores, analizando audio con Gemini y guardando en Registro...
+          {{ progressStatus() }}
         } @else {
           Toca el botón rojo para grabar tu reporte de sostenibilidad
         }

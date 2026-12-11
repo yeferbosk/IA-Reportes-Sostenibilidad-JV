@@ -41,6 +41,10 @@ export class AudioAnalyzerComponent implements OnDestroy {
   protected readonly recordingSeconds = signal(0);
   /** Etapa actual del análisis (`idle`, `analyzing-gemini`, `done`). */
   protected readonly stage = signal<AnalysisStage>('idle');
+  /** Mensaje dinámico de progreso transmitido en tiempo real desde `/api/analyze`. */
+  protected readonly progressStatus = signal<string>(
+    'Consultando Supervisores, analizando audio con Gemini y guardando en Registro...',
+  );
   /** Mensaje de error bloqueante mostrado bajo la zona de captura o botón analizar. */
   protected readonly errorMessage = signal<string | null>(null);
   /** Advertencia parcial (p. ej. Gemini respondió pero faltó escribir en Sheets). */
@@ -131,9 +135,8 @@ export class AudioAnalyzerComponent implements OnDestroy {
       this.recordingChunks = [];
 
       const mimeType = this.pickRecorderMimeType();
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
+      // Comprime la voz (~32 kbps) para acelerar subida desde celular y análisis en Gemini.
+      const recorder = this.createVoiceRecorder(stream, mimeType);
 
       this.mediaRecorder = recorder;
 
@@ -215,10 +218,15 @@ export class AudioAnalyzerComponent implements OnDestroy {
 
     this.errorMessage.set(null);
     this.warningMessage.set(null);
+    this.progressStatus.set(
+      'Enviando audio al servidor de Sostenibilidad y consultando Supervisores...',
+    );
     this.stage.set('analyzing-gemini');
 
     try {
-      const response = await this.geminiService.analyzeAudio(audio);
+      const response = await this.geminiService.analyzeAudio(audio, (statusText) => {
+        this.progressStatus.set(statusText);
+      });
       this.reportHistory.recordAnalyzedReport(response.report);
 
       if (response.warning) {
@@ -320,6 +328,18 @@ export class AudioAnalyzerComponent implements OnDestroy {
     const prev = this.audioInput();
     if (prev?.objectUrl) {
       URL.revokeObjectURL(prev.objectUrl);
+    }
+  }
+
+  /** Instancia `MediaRecorder` con bitrate optimizado para voz (32 kbps) y fallback seguro. */
+  private createVoiceRecorder(stream: MediaStream, mimeType: string): MediaRecorder {
+    const options: MediaRecorderOptions = mimeType
+      ? { mimeType, audioBitsPerSecond: 32_000 }
+      : { audioBitsPerSecond: 32_000 };
+    try {
+      return new MediaRecorder(stream, options);
+    } catch {
+      return mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     }
   }
 
