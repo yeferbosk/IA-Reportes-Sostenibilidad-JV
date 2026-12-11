@@ -93,8 +93,8 @@ describe('store-matcher', () => {
   it('extracts Spreadsheet ID from full Google Sheets URL', () => {
     expect(
       extractSpreadsheetId(
-        'https://docs.google.com/spreadsheets/d/1eOIR8vvEu6YZegCdzRTxxAUEt95-GPidWNFIXMVg630/edit?gid=0#gid=0',
+        'https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYzExampleSheet01/edit?gid=0#gid=0',
       ),
-    ).toBe('1eOIR8vvEu6YZegCdzRTxxAUEt95-GPidWNFIXMVg630');
+    ).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYzExampleSheet01');
   });
 });
