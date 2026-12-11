@@ -1,0 +1,84 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+export function parseDotEnv(content) {
+  const result = {};
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eqIndex = line.indexOf('=');
+    if (eqIndex === -1) continue;
+
+    const key = line.slice(0, eqIndex).trim();
+    let value = line.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    result[key] = value.replace(/\\n/g, '\n');
+  }
+  return result;
+}
+
+export function loadServerEnv(rootDir = process.cwd()) {
+  const envPath = path.join(rootDir, '.env');
+  const fileVars = fs.existsSync(envPath)
+    ? parseDotEnv(fs.readFileSync(envPath, 'utf8'))
+    : {};
+
+  const getVar = (key, fallback = '') => {
+    const netlifyEnv = globalThis.Netlify?.env?.get?.(key);
+    if (typeof netlifyEnv === 'string' && netlifyEnv.length > 0) {
+      return netlifyEnv.replace(/\\n/g, '\n').trim();
+    }
+    const fromProcess = process.env[key];
+    if (typeof fromProcess === 'string' && fromProcess.length > 0) {
+      return fromProcess.replace(/\\n/g, '\n').trim();
+    }
+    const fromFile = fileVars[key];
+    return typeof fromFile === 'string' && fromFile.length > 0 ? fromFile.trim() : fallback;
+  };
+
+  // Opción adicional si en Netlify/Vercel se pega el JSON completo en una sola variable de entorno.
+  const rawJsonEnv = getVar('GOOGLE_SERVICE_ACCOUNT_JSON');
+  let envJsonCreds = null;
+  if (rawJsonEnv) {
+    try {
+      const parsed = JSON.parse(rawJsonEnv);
+      if (parsed?.client_email && parsed?.private_key) {
+        envJsonCreds = {
+          clientEmail: String(parsed.client_email).trim(),
+          privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+        };
+      }
+    } catch {
+      // Ignore malformed JSON env var.
+    }
+  }
+
+  const clientEmail =
+    envJsonCreds?.clientEmail || getVar('GOOGLE_SERVICE_ACCOUNT_EMAIL');
+  const privateKey =
+    envJsonCreds?.privateKey || getVar('GOOGLE_PRIVATE_KEY');
+
+  return {
+    port: Number.parseInt(getVar('PORT', '3001'), 10) || 3001,
+    geminiApiKey: getVar('GEMINI_API_KEY'),
+    geminiModel: getVar('GEMINI_MODEL', 'gemini-2.5-flash'),
+    googleSheetsId: getVar(
+      'GOOGLE_SHEETS_ID',
+      '1eOIR8vvEu6YZegCdzRTxxAUEt95-GPidWNFIXMVg630',
+    ),
+    supervisorsSheetName: getVar('GOOGLE_SHEETS_SUPERVISORS_TAB', 'Supervisores'),
+    registroSheetName: getVar('GOOGLE_SHEETS_REGISTRO_TAB', 'Registro'),
+    serviceAccountEmail: clientEmail,
+    serviceAccountPrivateKey: privateKey,
+    serviceAccountSource: envJsonCreds
+      ? 'GOOGLE_SERVICE_ACCOUNT_JSON'
+      : privateKey
+        ? '.env / Environment Variables'
+        : null,
+  };
+}
