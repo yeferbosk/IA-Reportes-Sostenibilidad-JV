@@ -241,7 +241,7 @@ Copia `.env.example` como `.env` (ignorado en Git) y define las variables sin su
 GEMINI_API_KEY=tu_api_key_de_google_ai_studio
 GEMINI_MODEL=gemini-2.5-flash
 
-GOOGLE_SHEETS_ID=1eOIR8vvEu6YZegCdzRTxxAUEt95-GPidWNFIXMVg630
+GOOGLE_SHEETS_ID=tu_id_de_tu_google_sheet
 GOOGLE_SHEETS_SUPERVISORS_TAB=Supervisores
 GOOGLE_SHEETS_REGISTRO_TAB=Registro
 
@@ -264,7 +264,10 @@ npm test -- --watch=false     # Ejecuta la suite unitaria en Vitest
 ### 3. Despliegue en Netlify
 1. Conecta este repositorio en **Netlify**.
 2. [`netlify.toml`](netlify.toml) configura automáticamente `npm run build`, la carpeta `dist/juan-valdez-sostenibilidad/browser` y `netlify/functions`.
-3. Agrega las mismas variables de `.env` en **Site settings → Environment variables** y despliega.
+3. En **Site configuration → Environment variables**, agrega:
+   - Credenciales y configuración: `GEMINI_API_KEY`, `GEMINI_MODEL`, `GOOGLE_SHEETS_ID`, `GOOGLE_SHEETS_SUPERVISORS_TAB`, `GOOGLE_SHEETS_REGISTRO_TAB`, `GOOGLE_SERVICE_ACCOUNT_EMAIL`, `GOOGLE_PRIVATE_KEY` (sin definir `PORT`, que es solo para desarrollo local).
+   - Para evitar falsos positivos del **Netlify Secrets Scanner** sobre palabras de la interfaz/modelo (`"Registro"`, `"Supervisores"`, `"gemini-2.5-flash"`), manteniendo protegidas tus llaves reales, agrega también:
+     `SECRETS_SCAN_OMIT_KEYS` = `GOOGLE_SHEETS_REGISTRO_TAB,GOOGLE_SHEETS_SUPERVISORS_TAB,GEMINI_MODEL`
 
 </details>
 
