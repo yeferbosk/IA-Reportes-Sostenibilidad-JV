@@ -3,6 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { ReportHistoryService } from '../../services/report-history.service';
 import { isNoStoreMentioned } from '../../utils/formatters';
 
+/**
+ * Panel de trazabilidad sincronizado con la pestaña `Registro` de Google Sheets.
+ * Permite buscar, filtrar por tienda/estado pendiente, reintentar sincronizaciones y exportar CSV.
+ */
 @Component({
   selector: 'app-report-history',
   standalone: true,

@@ -3,6 +3,10 @@ import { FormsModule } from '@angular/forms';
 import { ReportHistoryService } from '../../services/report-history.service';
 import { SheetsService } from '../../services/sheets.service';
 
+/**
+ * Visualizador del maestro `Supervisores` (`TIENDA -> SUPERVISOR`) sincronizado desde
+ * Google Sheets, con probador en vivo del algoritmo de emparejamiento difuso.
+ */
 @Component({
   selector: 'app-store-directory',
   standalone: true,

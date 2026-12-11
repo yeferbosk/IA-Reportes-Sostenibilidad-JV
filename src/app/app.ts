@@ -9,6 +9,11 @@ import { SheetsService } from './services/sheets.service';
 
 type ActiveTab = 'audio' | 'reports' | 'stats' | 'directory';
 
+/**
+ * Componente raíz responsive (Mobile-First) del aplicativo Juan Valdez® Sostenibilidad Procafecol.
+ * Coordina la navegación entre paneles (barra inferior móvil / pestañas desktop) y la
+ * sincronización inicial de `Supervisores` y `Registro` al arrancar.
+ */
 @Component({
   selector: 'app-root',
   standalone: true,

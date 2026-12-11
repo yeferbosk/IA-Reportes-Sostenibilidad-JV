@@ -11,6 +11,10 @@ import { formatBytes, formatDuration, isNoStoreMentioned } from '../../utils/for
 
 type AnalysisStage = 'idle' | 'analyzing-gemini' | 'done';
 
+/**
+ * Panel principal de captura de audio: grabación en vivo (`MediaRecorder`) desde el botón
+ * central y carga de archivos desde dispositivo, con ficha inmediata de resultados de IA.
+ */
 @Component({
   selector: 'app-audio-analyzer',
   standalone: true,

@@ -10,6 +10,10 @@ interface BreakdownRow {
   percent: number;
 }
 
+/**
+ * Tablero de métricas de Sostenibilidad Procafecol calculadas en tiempo real sobre los
+ * registros almacenados en `Registro` (cobertura de tiendas y carga por supervisor).
+ */
 @Component({
   selector: 'app-stats-panel',
   standalone: true,
