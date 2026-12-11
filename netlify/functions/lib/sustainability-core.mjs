@@ -1,0 +1,585 @@
+import { tokenManager } from './google-auth.mjs';
+
+const NO_STORE_SENTINEL = 'Sin tienda mencionada';
+
+const STORE_NOISE_WORDS = new Set([
+  'tienda',
+  'tiendas',
+  'tjv',
+  'tvj',
+  'jv',
+  'punto',
+  'sucursal',
+  'sede',
+  'local',
+  'juan',
+  'valdez',
+  'cafe',
+  'cc',
+  'centro',
+  'comercial',
+  'de',
+  'la',
+  'el',
+  'los',
+  'las',
+  'del',
+  'en',
+]);
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+export function jsonResponse(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+  });
+}
+
+export function formatFechaProcafecol(date = new Date()) {
+  return `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}:${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+}
+
+export function generateReportId(date, existingReports = []) {
+  const datePart = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
+  const prefix = `JV-SOST-${datePart}-`;
+
+  let maxSequence = 0;
+  for (const report of existingReports) {
+    if (!report?.id?.startsWith(prefix)) continue;
+    const suffix = Number.parseInt(report.id.slice(prefix.length), 10);
+    if (!Number.isNaN(suffix) && suffix > maxSequence) {
+      maxSequence = suffix;
+    }
+  }
+
+  return `${prefix}${String(maxSequence + 1).padStart(3, '0')}`;
+}
+
+export function normalizeMentionedStore(rawStore) {
+  const trimmed = (rawStore ?? '').trim();
+  if (!trimmed) return NO_STORE_SENTINEL;
+
+  const normalized = trimmed
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const emptyIndicators = new Set([
+    'sin tienda mencionada',
+    'sin tineda mencionada',
+    'sin tienda',
+    'no mencionada',
+    'no se menciona',
+    'no se menciono tienda',
+    'no se menciono ninguna',
+    'no se menciono ninguna tienda',
+    'ninguna',
+    'ninguna tienda',
+    'n a',
+    'na',
+    'null',
+    'desconocida',
+    'no aplica',
+    'sin especificar',
+  ]);
+
+  if (!normalized || emptyIndicators.has(normalized)) {
+    return NO_STORE_SENTINEL;
+  }
+  return trimmed;
+}
+
+export function isNoStoreMentioned(storeName) {
+  return normalizeMentionedStore(storeName) === NO_STORE_SENTINEL;
+}
+
+function normalizeHeader(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function normalizeStoreText(value, stripNoise = true) {
+  const base = String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/c\.?\s*c\.?/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!stripNoise) return base;
+
+  const filtered = base
+    .split(' ')
+    .filter((token) => token.length > 0 && !STORE_NOISE_WORDS.has(token));
+
+  return filtered.length > 0 ? filtered.join(' ') : base;
+}
+
+function levenshteinDistance(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+
+  const prev = Array.from({ length: n + 1 }, (_, i) => i);
+  const curr = new Array(n + 1);
+
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= n; j++) {
+      prev[j] = curr[j];
+    }
+  }
+  return prev[n];
+}
+
+function computeStoreSimilarity(queryNorm, candidateNorm) {
+  if (!queryNorm || !candidateNorm) return 0;
+  if (queryNorm === candidateNorm) return 1;
+
+  if (
+    queryNorm.length >= 3 &&
+    candidateNorm.length >= 3 &&
+    (candidateNorm.includes(queryNorm) || queryNorm.includes(candidateNorm))
+  ) {
+    const shorter = Math.min(queryNorm.length, candidateNorm.length);
+    const longer = Math.max(queryNorm.length, candidateNorm.length);
+    return 0.86 + 0.13 * (shorter / longer);
+  }
+
+  const queryTokens = new Set(queryNorm.split(' ').filter(Boolean));
+  const candidateTokens = new Set(candidateNorm.split(' ').filter(Boolean));
+  let intersection = 0;
+  for (const token of queryTokens) {
+    if (candidateTokens.has(token)) intersection++;
+  }
+  const union = new Set([...queryTokens, ...candidateTokens]).size;
+  const jaccard = union > 0 ? intersection / union : 0;
+
+  const maxLen = Math.max(queryNorm.length, candidateNorm.length);
+  const editRatio = maxLen > 0 ? 1 - levenshteinDistance(queryNorm, candidateNorm) / maxLen : 0;
+
+  return Math.max(jaccard * 0.92, editRatio);
+}
+
+export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsConfigured) {
+  if (isNoStoreMentioned(mentionedStore)) {
+    return {
+      supervisorTienda: 'No aplica (sin tienda mencionada)',
+      status: 'no-store',
+    };
+  }
+
+  if (directory.length === 0) {
+    return {
+      supervisorTienda: isSheetsConfigured
+        ? 'Directorio Supervisores vacío'
+        : 'Pendiente conectar Google Sheets',
+      status: isSheetsConfigured ? 'not-found-in-sheet' : 'sheet-not-configured',
+    };
+  }
+
+  const rawQuery = normalizeStoreText(mentionedStore, false);
+  const strippedQuery = normalizeStoreText(mentionedStore, true);
+
+  let bestEntry = null;
+  let bestScore = 0;
+
+  for (const entry of directory) {
+    const rawCandidate = normalizeStoreText(entry.tienda, false);
+    const strippedCandidate = entry.normalizedTienda || normalizeStoreText(entry.tienda, true);
+
+    if (rawQuery === rawCandidate || (strippedQuery && strippedQuery === strippedCandidate)) {
+      return {
+        supervisorTienda: entry.supervisor,
+        status: 'matched',
+        matchedSheetStoreName: entry.tienda,
+        matchConfidence: 1,
+      };
+    }
+
+    const score = Math.max(
+      computeStoreSimilarity(rawQuery, rawCandidate),
+      computeStoreSimilarity(strippedQuery, strippedCandidate),
+    );
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestEntry = entry;
+    }
+  }
+
+  if (bestEntry && bestScore >= 0.68) {
+    return {
+      supervisorTienda: bestEntry.supervisor,
+      status: 'matched',
+      matchedSheetStoreName: bestEntry.tienda,
+      matchConfidence: Number(bestScore.toFixed(2)),
+    };
+  }
+
+  return {
+    supervisorTienda: 'No encontrado en Google Sheets',
+    status: 'not-found-in-sheet',
+  };
+}
+
+export function mapRowsToStoreSupervisors(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+
+  const firstRow = rows[0].map(normalizeHeader);
+  const detectedTiendaIdx = firstRow.findIndex(
+    (h) => h === 'tienda' || h.includes('tienda') || h === 'sede' || h === 'punto' || h === 'store',
+  );
+  const detectedSupervisorIdx = firstRow.findIndex(
+    (h) =>
+      h === 'supervisor' ||
+      h.includes('supervisor') ||
+      h.includes('responsable') ||
+      h.includes('lider'),
+  );
+
+  let tiendaCol = 0;
+  let supervisorCol = 1;
+  let startIndex = 0;
+
+  if (detectedTiendaIdx !== -1 || detectedSupervisorIdx !== -1) {
+    tiendaCol = detectedTiendaIdx !== -1 ? detectedTiendaIdx : 0;
+    supervisorCol = detectedSupervisorIdx !== -1 ? detectedSupervisorIdx : tiendaCol === 0 ? 1 : 0;
+    startIndex = 1;
+  }
+
+  const entries = [];
+  const seen = new Set();
+
+  for (let i = startIndex; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const tienda = String(row[tiendaCol] ?? '').trim();
+    const supervisor = String(row[supervisorCol] ?? '').trim();
+    if (!tienda) continue;
+
+    const dedupeKey = tienda.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    entries.push({
+      tienda,
+      supervisor: supervisor || 'Sin supervisor registrado',
+      normalizedTienda: normalizeStoreText(tienda, true),
+    });
+  }
+
+  return entries;
+}
+
+function splitSiguientesPasosText(raw) {
+  const clean = String(raw ?? '').trim();
+  if (!clean) return [];
+
+  const byDelimiter = clean.includes('\n')
+    ? clean.split(/\r?\n+/)
+    : clean.includes(' | ')
+      ? clean.split(/\s*\|\s*/)
+      : [clean];
+
+  return byDelimiter
+    .map((line) => line.replace(/^\d+[.)\-]\s*/, '').trim())
+    .filter(Boolean);
+}
+
+export function mapRowsToRegistroReports(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+
+  const headers = rows[0].map(normalizeHeader);
+  const hasHeader =
+    headers.some((h) => h === 'id' || h.includes('fecha') || h.includes('tran')) ||
+    headers.some((h) => h.includes('tienda'));
+
+  const findCol = (candidates, fallback) => {
+    if (!hasHeader) return fallback;
+    const idx = headers.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+    return idx !== -1 ? idx : fallback;
+  };
+
+  const idCol = findCol(['id'], 0);
+  const fechaCol = findCol(['fecha'], 1);
+  const transCol = findCol(['tran'], 2);
+  const resumenCol = findCol(['resumen'], 3);
+  const pasosCol = findCol(['siguientes', 'pasos'], 4);
+  const tiendaCol = findCol(['tienda'], 5);
+  const supCol = findCol(['supervisor'], 6);
+
+  const startIndex = hasHeader ? 1 : 0;
+  const reports = [];
+
+  for (let i = startIndex; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const id = String(row[idCol] ?? '').trim();
+    const fecha = String(row[fechaCol] ?? '').trim();
+    const transcripcion = String(row[transCol] ?? '').trim();
+    const resumen = String(row[resumenCol] ?? '').trim();
+    const pasosRaw = String(row[pasosCol] ?? '').trim();
+    const tiendaRaw = String(row[tiendaCol] ?? '').trim();
+    const supervisorRaw = String(row[supCol] ?? '').trim();
+
+    if (!id && !fecha && !transcripcion && !resumen) continue;
+
+    const tienda = normalizeMentionedStore(tiendaRaw);
+    const noStore = isNoStoreMentioned(tienda);
+
+    reports.push({
+      id: id || `SHEET-ROW-${i + 1}`,
+      fecha: fecha || 'Sin fecha',
+      transcripcion,
+      resumen,
+      siguientesPasos: splitSiguientesPasosText(pasosRaw),
+      tienda,
+      supervisorTienda:
+        supervisorRaw || (noStore ? 'No aplica (sin tienda mencionada)' : 'Sin supervisor'),
+      supervisorMatchStatus: noStore
+        ? 'no-store'
+        : supervisorRaw &&
+            !supervisorRaw.toLowerCase().includes('no encontrado') &&
+            !supervisorRaw.toLowerCase().includes('pendiente')
+          ? 'matched'
+          : 'not-found-in-sheet',
+      categoriaSostenibilidad: 'Sostenibilidad Procafecol',
+      prioridad: 'Media',
+      audioFileName: 'Google Sheets · Registro',
+      modelUsed: 'Gemini IA',
+      sheetsSyncStatus: 'synced',
+    });
+  }
+
+  return reports.reverse();
+}
+
+export function sanitizeAudioMimeType(mimeType, fileName) {
+  const base = String(mimeType || '').split(';')[0].trim().toLowerCase();
+  if (base === 'audio/x-m4a' || base === 'audio/m4a') return 'audio/mp4';
+  if (base === 'audio/x-wav') return 'audio/wav';
+  if (base.startsWith('audio/')) return base;
+
+  const ext = String(fileName || '').split('.').pop()?.toLowerCase();
+  const extMap = {
+    mp3: 'audio/mp3',
+    wav: 'audio/wav',
+    ogg: 'audio/ogg',
+    opus: 'audio/ogg',
+    webm: 'audio/webm',
+    m4a: 'audio/mp4',
+    mp4: 'audio/mp4',
+    aac: 'audio/aac',
+    flac: 'audio/flac',
+  };
+  return (ext && extMap[ext]) || 'audio/mp3';
+}
+
+export async function readSheetValues(env, range) {
+  const token = await tokenManager.getAccessToken(
+    env.serviceAccountEmail,
+    env.serviceAccountPrivateKey,
+  );
+  const url =
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.googleSheetsId)}` +
+    `/values/${encodeURIComponent(range)}`;
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const payload = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      `Error Google Sheets (${response.status}): ${payload?.error?.message || 'Verifica permisos de Editor para la Cuenta de Servicio y que Google Sheets API esté habilitada.'}`,
+    );
+  }
+  return payload.values || [];
+}
+
+export async function appendRegistroRow(env, report) {
+  const token = await tokenManager.getAccessToken(
+    env.serviceAccountEmail,
+    env.serviceAccountPrivateKey,
+  );
+  const pasosJoined = (report.siguientesPasos || [])
+    .map((step, idx) => `${idx + 1}. ${step}`)
+    .join('\n');
+
+  const rowValues = [
+    report.id,
+    report.fecha,
+    report.transcripcion,
+    report.resumen,
+    pasosJoined,
+    report.tienda,
+    report.supervisorTienda,
+  ];
+
+  const range = `${env.registroSheetName}!A:G`;
+  const url =
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.googleSheetsId)}` +
+    `/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ values: [rowValues] }),
+  });
+
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(
+      `Error guardando en "${env.registroSheetName}" (${response.status}): ${payload?.error?.message || 'Verifica permiso de Editor para la Cuenta de Servicio.'}`,
+    );
+  }
+}
+
+export async function callGeminiAudio(env, { audioBase64, mimeType, fileName }, storeDirectory) {
+  if (!env.geminiApiKey) {
+    throw new Error('Falta GEMINI_API_KEY en el archivo .env o en variables de entorno.');
+  }
+
+  const cleanMimeType = sanitizeAudioMimeType(mimeType, fileName);
+  const storeCatalogLines =
+    storeDirectory.length > 0
+      ? storeDirectory
+          .slice(0, 350)
+          .map((entry) => `- ${entry.tienda}`)
+          .join('\n')
+      : '';
+
+  const catalogInstruction = storeCatalogLines
+    ? `
+CATÁLOGO OFICIAL DE TIENDAS JUAN VALDEZ (obtenido de la pestaña "${env.supervisorsSheetName}" de Google Sheets):
+${storeCatalogLines}
+
+REGLA CRÍTICA PARA IDENTIFICAR LA TIENDA ("tienda"):
+- Escucha atentamente si el hablante menciona una tienda, sede, punto de venta o ubicación de Juan Valdez (por ejemplo: dice "tienda Marriott" -> corresponde a "TJV MARRIOT"; dice "Puente Aéreo" -> "TVJ PUENTE AEREO"; dice "la 1959" -> "TVJ 1959"; dice "Floresta" -> "TVJ FLORESTA").
+- Si la tienda mencionada coincide con alguna del catálogo oficial (aunque omitan prefijos como TJV/TVJ/Tienda/Juan Valdez o tengan ligeras variaciones ortográficas/tildes), devuelve EXACTAMENTE el nombre oficial tal como aparece en el catálogo anterior.
+- Si mencionan una tienda que NO está en el catálogo, devuelve el nombre de la tienda tal como se dijo en el audio.
+- Si NO se menciona ninguna tienda en el audio, devuelve EXACTAMENTE: "Sin tienda mencionada". Nunca inventes ni asumas una tienda.`
+    : `
+REGLA CRÍTICA PARA IDENTIFICAR LA TIENDA ("tienda"):
+- Extrae el nombre exacto de la tienda Juan Valdez mencionada en el audio.
+- Si NO se menciona ninguna tienda en el audio, devuelve EXACTAMENTE: "Sin tienda mencionada".`;
+
+  const systemInstruction = `Eres el agente de Inteligencia Artificial oficial del Área de Sostenibilidad de Procafecol S.A. (Juan Valdez®).
+
+TU MISIÓN Y CONTEXTO OPERATIVO:
+Procesas notas de voz y reportes de audio enviados principalmente desde teléfonos móviles por equipos de tienda, baristas, administradores, auditores y gestores de campo sobre iniciativas, novedades o incidentes de sostenibilidad en tiendas Juan Valdez (gestión de residuos sólidos, separación en fuente, aprovechamiento de borra de café, vasos reutilizables, empaques compostables, eficiencia de agua y energía, mantenimiento de puntos ecológicos, cultura sostenible, proveedores y comunidad caficultora).
+
+TAREA QUE DEBES REALIZAR AL RECIBIR EL AUDIO:
+1. Escuchar el audio completo de principio a fin y generar su transcripción literal fiel ("transcripcion").
+2. Redactar un resumen ejecutivo claro ("resumen") pensado para registrarse en la hoja "${env.registroSheetName}" del área de Sostenibilidad Procafecol (2 a 4 oraciones directas con los hechos clave).
+3. Definir entre 2 y 5 acciones concretas y priorizadas ("siguientesPasos") que indiquen qué debe hacerse a continuación según lo reportado en el audio.
+4. Identificar con máxima precisión la tienda mencionada en el audio ("tienda").
+5. Clasificar el eje temático ("categoriaSostenibilidad") y nivel de prioridad ("prioridad": "Alta", "Media" o "Baja").
+${catalogInstruction}
+
+FORMATO DE SALIDA:
+Responde ÚNICAMENTE con un objeto JSON válido que cumpla exactamente el esquema JSON configurado (sin Markdown, sin texto adicional).`;
+
+  const requestBody = {
+    systemInstruction: { parts: [{ text: systemInstruction }] },
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { inlineData: { mimeType: cleanMimeType, data: audioBase64 } },
+          {
+            text: 'Analiza este audio de Sostenibilidad Procafecol y devuelve el JSON con transcripcion, resumen, siguientesPasos, tienda, categoriaSostenibilidad y prioridad.',
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.15,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          transcripcion: { type: 'STRING' },
+          resumen: { type: 'STRING' },
+          siguientesPasos: { type: 'ARRAY', items: { type: 'STRING' } },
+          tienda: { type: 'STRING' },
+          categoriaSostenibilidad: { type: 'STRING' },
+          prioridad: { type: 'STRING', enum: ['Alta', 'Media', 'Baja'] },
+        },
+        required: [
+          'transcripcion',
+          'resumen',
+          'siguientesPasos',
+          'tienda',
+          'categoriaSostenibilidad',
+          'prioridad',
+        ],
+      },
+    },
+  };
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel)}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(requestBody),
+  });
+
+  const payload = await response.json();
+  if (!response.ok) {
+    throw new Error(
+      `Error Gemini API (${response.status}): ${payload?.error?.message || 'Verifica GEMINI_API_KEY.'}`,
+    );
+  }
+
+  const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new Error('Gemini devolvió una respuesta vacía para este audio.');
+  }
+
+  const cleaned = rawText
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const parsed = JSON.parse(cleaned);
+
+  const priorityRaw = String(parsed.prioridad ?? '').toLowerCase();
+  const prioridad = priorityRaw.includes('alta')
+    ? 'Alta'
+    : priorityRaw.includes('baja')
+      ? 'Baja'
+      : 'Media';
+
+  return {
+    transcripcion: String(parsed.transcripcion || '').trim() || 'No se detectó voz transcribible.',
+    resumen: String(parsed.resumen || '').trim() || 'Sin resumen disponible.',
+    siguientesPasos: Array.isArray(parsed.siguientesPasos)
+      ? parsed.siguientesPasos.map((s) => String(s).trim()).filter(Boolean)
+      : [],
+    tienda: normalizeMentionedStore(parsed.tienda),
+    categoriaSostenibilidad:
+      String(parsed.categoriaSostenibilidad || '').trim() || 'Sostenibilidad Procafecol',
+    prioridad,
+  };
+}
