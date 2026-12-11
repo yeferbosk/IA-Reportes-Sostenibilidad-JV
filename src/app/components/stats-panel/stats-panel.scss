@@ -1,0 +1,146 @@
+.stats-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-heading {
+  margin: 6px 0 2px;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.panel-sub {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--jv-ink-muted);
+}
+
+.stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+
+  @media (min-width: 720px) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+
+.kpi-card {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--jv-border);
+  background: var(--jv-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &.kpi-red {
+    background: var(--jv-red);
+    color: var(--jv-white);
+    border-color: var(--jv-red);
+
+    .field-caption,
+    .kpi-note {
+      color: rgba(255, 255, 255, 0.86);
+    }
+  }
+}
+
+.kpi-value {
+  font-size: 1.65rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.kpi-note {
+  font-size: 0.76rem;
+  color: var(--jv-ink-muted);
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+
+  @media (min-width: 768px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.chart-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--jv-border);
+  background: var(--jv-white);
+
+  h3 {
+    margin: 0 0 14px;
+    font-size: 0.96rem;
+    font-weight: 800;
+  }
+}
+
+.bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bar-labels {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+
+.bar-sub {
+  font-size: 0.76rem;
+  color: var(--jv-ink-muted);
+}
+
+.bar-count {
+  font-weight: 700;
+  color: var(--jv-red);
+}
+
+.bar-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--jv-surface-alt);
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--jv-red);
+}
+
+.bar-fill-dark {
+  background: var(--jv-red-deep);
+}
+
+.empty-stats,
+.empty-note {
+  text-align: center;
+  padding: 28px 14px;
+  color: var(--jv-ink-muted);
+  font-size: 0.88rem;
+  border: 1px dashed var(--jv-border-strong);
+  border-radius: var(--radius-md);
+}

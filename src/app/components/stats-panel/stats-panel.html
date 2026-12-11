@@ -1,0 +1,106 @@
+<div class="stats-stack">
+  <section class="jv-card">
+    <div class="jv-card-header">
+      <div>
+        <span class="badge badge-red">Sostenibilidad Procafecol</span>
+        <h2 class="panel-heading">Estadísticas de Reportes</h2>
+        <p class="panel-sub">Indicadores calculados sobre la base de datos <span class="mono">Registro</span>.</p>
+      </div>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        [disabled]="reportHistory.syncingRegistro()"
+        (click)="refreshFromRegistro()"
+      >
+        @if (reportHistory.syncingRegistro()) {
+          <span class="spinner spinner-red"></span>
+        }
+        Sincronizar Registro
+      </button>
+    </div>
+
+    <div class="jv-card-body stats-body">
+      @if (feedback(); as msg) {
+        <div class="alert alert-success">{{ msg }}</div>
+      }
+
+      <!-- KPIs 2x2 en móvil, 4 cols en escritorio -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-red">
+          <span class="field-caption">Total Reportes</span>
+          <strong class="kpi-value">{{ totalReports() }}</strong>
+          <span class="kpi-note">{{ syncedCount() }} en Google Sheets</span>
+        </div>
+
+        <div class="kpi-card">
+          <span class="field-caption">Tiendas Activas</span>
+          <strong class="kpi-value">{{ uniqueStoresCount() }}</strong>
+          <span class="kpi-note">De {{ sheetsService.entries().length }} en Supervisores</span>
+        </div>
+
+        <div class="kpi-card">
+          <span class="field-caption">Con Tienda</span>
+          <strong class="kpi-value">{{ storeCoveragePercent() }}%</strong>
+          <span class="kpi-note">{{ withStoreCount() }} con · {{ withoutStoreCount() }} sin tienda</span>
+        </div>
+
+        <div class="kpi-card">
+          <span class="field-caption">Supervisores</span>
+          <strong class="kpi-value">{{ uniqueSupervisorsCount() }}</strong>
+          <span class="kpi-note">Con reportes asignados</span>
+        </div>
+      </div>
+
+      @if (totalReports() > 0) {
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h3>Reportes por Tienda</h3>
+            <div class="bars-list">
+              @for (item of topStores(); track item.label) {
+                <div class="bar-row">
+                  <div class="bar-labels">
+                    <div>
+                      <strong>{{ item.label }}</strong>
+                      @if (item.sublabel) {
+                        <span class="bar-sub"> · {{ item.sublabel }}</span>
+                      }
+                    </div>
+                    <span class="mono bar-count">{{ item.count }}</span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" [style.width.%]="item.percent"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <h3>Carga por Supervisor</h3>
+            @if (topSupervisors().length > 0) {
+              <div class="bars-list">
+                @for (item of topSupervisors(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-labels">
+                      <strong>{{ item.label }}</strong>
+                      <span class="mono bar-count">{{ item.count }}</span>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill bar-fill-dark" [style.width.%]="item.percent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-note">Aún no hay reportes emparejados con supervisores.</p>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="empty-stats">
+          <p>Graba o sube un audio, o sincroniza la hoja <strong>Registro</strong> para ver estadísticas en tiempo real.</p>
+        </div>
+      }
+    </div>
+  </section>
+</div>
