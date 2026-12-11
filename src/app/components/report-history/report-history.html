@@ -1,0 +1,148 @@
+<section class="jv-card">
+  <div class="jv-card-header">
+    <div>
+      <span class="badge badge-red">Base de Datos · Pestaña Registro</span>
+      <h2 class="section-heading">Reportes Analizados</h2>
+      <p class="section-sub">
+        {{ reportHistory.reports().length }} registro(s) · Formato <span class="mono">AAAA/MM/DD:HH:MM:SS</span>
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn btn-primary btn-sm"
+        [disabled]="reportHistory.syncingRegistro()"
+        (click)="syncFromSheets()"
+      >
+        @if (reportHistory.syncingRegistro()) {
+          <span class="spinner"></span>
+        }
+        Actualizar Registro
+      </button>
+      @if (reportHistory.pendingSyncCount() > 0) {
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          [disabled]="retryingPending()"
+          (click)="retryPending()"
+        >
+          Subir pendientes ({{ reportHistory.pendingSyncCount() }})
+        </button>
+      }
+      <button
+        type="button"
+        class="btn btn-ghost btn-sm"
+        [disabled]="reportHistory.reports().length === 0"
+        (click)="reportHistory.exportAsCsv()"
+      >
+        CSV
+      </button>
+    </div>
+  </div>
+
+  <div class="jv-card-body history-body">
+    @if (syncFeedback(); as fb) {
+      <div class="alert" [class.alert-success]="fb.type === 'success'" [class.alert-error]="fb.type === 'error'">
+        {{ fb.text }}
+      </div>
+    }
+
+    <div class="toolbar">
+      <input
+        class="field-input search-box"
+        type="search"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)"
+        placeholder="Buscar por ID, tienda, supervisor o resumen..."
+      />
+
+      <div class="filter-pills">
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="storeFilter() === 'all'"
+          (click)="storeFilter.set('all')"
+        >
+          Todos
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="storeFilter() === 'with-store'"
+          (click)="storeFilter.set('with-store')"
+        >
+          Con tienda
+        </button>
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="storeFilter() === 'without-store'"
+          (click)="storeFilter.set('without-store')"
+        >
+          Sin tienda
+        </button>
+        @if (reportHistory.pendingSyncCount() > 0) {
+          <button
+            type="button"
+            class="filter-pill"
+            [class.active]="storeFilter() === 'pending'"
+            (click)="storeFilter.set('pending')"
+          >
+            Pendientes ({{ reportHistory.pendingSyncCount() }})
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (filteredReports().length > 0) {
+      <div class="reports-list">
+        @for (item of filteredReports(); track item.id) {
+          <article class="report-row" (click)="openReport(item.id)">
+            <div class="row-top">
+              <div class="row-ids">
+                <span class="mono id-chip">{{ item.id }}</span>
+                <span class="mono date-chip">{{ item.fecha }}</span>
+              </div>
+              <div class="row-badges">
+                @if (item.sheetsSyncStatus === 'synced') {
+                  <span class="badge badge-green">Registro ✓</span>
+                } @else if (item.isDemo) {
+                  <span class="badge badge-amber">DEMO</span>
+                } @else {
+                  <span class="badge badge-amber">Pendiente</span>
+                }
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm"
+                  (click)="deleteReport(item.id, $event)"
+                  aria-label="Quitar de caché local"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            <div class="row-meta">
+              <div>
+                <span class="meta-label">Tienda:</span>
+                <strong>{{ item.tienda }}</strong>
+              </div>
+              <div>
+                <span class="meta-label">Supervisor:</span>
+                <strong>{{ item.supervisorTienda }}</strong>
+              </div>
+            </div>
+
+            <p class="row-summary">{{ item.resumen }}</p>
+            <span class="open-hint">Toca para ver transcripción y siguientes pasos →</span>
+          </article>
+        }
+      </div>
+    } @else {
+      <div class="empty-history">
+        <p>No hay reportes registrados que coincidan con el filtro.</p>
+      </div>
+    }
+  </div>
+</section>
