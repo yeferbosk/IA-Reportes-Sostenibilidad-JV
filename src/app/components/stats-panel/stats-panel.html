@@ -1,5 +1,7 @@
+<!-- Panel analítico de Sostenibilidad Procafecol basado en las filas de Registro -->
 <div class="stats-stack">
   <section class="jv-card">
+    <!-- Encabezado con acción de refresco manual desde Google Sheets -->
     <div class="jv-card-header">
       <div>
         <span class="badge badge-red">Sostenibilidad Procafecol</span>
@@ -24,7 +26,7 @@
         <div class="alert alert-success">{{ msg }}</div>
       }
 
-      <!-- KPIs 2x2 en móvil, 4 cols en escritorio -->
+      <!-- Cuadrícula de KPIs principales: 2x2 en móvil, 4 columnas en escritorio -->
       <div class="kpi-grid">
         <div class="kpi-card kpi-red">
           <span class="field-caption">Total Reportes</span>
@@ -51,6 +53,7 @@
         </div>
       </div>
 
+      <!-- Barras comparativas Top 6 por tienda y carga asignada por supervisor -->
       @if (totalReports() > 0) {
         <div class="charts-grid">
           <div class="chart-card">

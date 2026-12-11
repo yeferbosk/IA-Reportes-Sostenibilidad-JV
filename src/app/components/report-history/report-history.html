@@ -1,4 +1,6 @@
+<!-- Panel de historial conectado a la pestaña Registro de Google Sheets -->
 <section class="jv-card">
+  <!-- Cabecera con acciones de lectura remota, reintento de cola offline y exportación CSV -->
   <div class="jv-card-header">
     <div>
       <span class="badge badge-red">Base de Datos · Pestaña Registro</span>
@@ -42,12 +44,14 @@
   </div>
 
   <div class="jv-card-body history-body">
+    <!-- Mensaje de resultado de la última sincronización o reintento -->
     @if (syncFeedback(); as fb) {
       <div class="alert" [class.alert-success]="fb.type === 'success'" [class.alert-error]="fb.type === 'error'">
         {{ fb.text }}
       </div>
     }
 
+    <!-- Barra de búsqueda libre + píldoras de filtrado por tienda o estado pendiente -->
     <div class="toolbar">
       <input
         class="field-input search-box"
@@ -95,6 +99,7 @@
       </div>
     </div>
 
+    <!-- Listado de tarjetas resumidas; tocar una tarjeta abre su ficha completa -->
     @if (filteredReports().length > 0) {
       <div class="reports-list">
         @for (item of filteredReports(); track item.id) {

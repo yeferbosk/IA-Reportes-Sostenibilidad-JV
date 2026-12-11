@@ -1,7 +1,9 @@
+<!-- Contenedor maestro de la aplicación (Mobile-First, paleta rojo #D70021 y blanco) -->
 <div class="app-shell">
-  <!-- Cabecera compacta responsive Juan Valdez (#D70021 + #FFFFFF) -->
+  <!-- Cabecera superior fija con identidad Juan Valdez®, tabs desktop e indicador de salud /api -->
   <header class="jv-topbar">
     <div class="topbar-inner">
+      <!-- Logotipo oficial servido desde public/assets/logo_juan_valdez.png -->
       <div class="brand-lockup">
         <div class="brand-emblem">
           <img
@@ -16,7 +18,7 @@
         </div>
       </div>
 
-      <!-- Navegación en Tablet/Desktop -->
+      <!-- Barra de pestañas horizontal visible únicamente en pantallas >= 820px -->
       <nav class="desktop-nav" aria-label="Paneles principales">
         <button
           type="button"
@@ -58,6 +60,7 @@
         </button>
       </nav>
 
+      <!-- Chip de conectividad: confirma Gemini API + Cuenta de Servicio activas en el servidor -->
       <div class="topbar-actions">
         <span
           class="status-dot-chip"
@@ -71,10 +74,12 @@
     </div>
   </header>
 
+  <!-- Área central dinámica que renderiza el módulo seleccionado por activeTab() -->
   <main class="main-container">
     @if (activeTab() === 'audio') {
       <app-audio-analyzer />
     } @else if (activeTab() === 'reports') {
+      <!-- Al inspeccionar una fila del historial, regresa automáticamente al visor principal -->
       <app-report-history (inspectReport)="openAudioWithSelectedReport()" />
     } @else if (activeTab() === 'stats') {
       <app-stats-panel />
@@ -83,7 +88,7 @@
     }
   </main>
 
-  <!-- Navegación inferior tipo app móvil (oculta en desktop) -->
+  <!-- Barra de navegación inferior fija tipo app nativa para móviles (< 820px) -->
   <nav class="mobile-bottom-nav" aria-label="Navegación móvil">
     <button
       type="button"

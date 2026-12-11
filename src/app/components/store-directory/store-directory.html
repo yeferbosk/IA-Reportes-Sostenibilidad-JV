@@ -1,5 +1,7 @@
+<!-- Directorio maestro de tiendas y supervisores sincronizado con la pestaña Supervisores -->
 <div class="directory-layout">
   <section class="jv-card">
+    <!-- Cabecera con fuente de datos actual, última sincronización y botón de recarga -->
     <div class="jv-card-header header-wrap">
       <div>
         <span class="badge badge-red">Google Sheets · Pestaña Supervisores</span>
@@ -27,6 +29,7 @@
     </div>
 
     <div class="jv-card-body body-stack">
+      <!-- Feedback de sincronización local o errores reportados por Sheets -->
       @if (localFeedback(); as fb) {
         <div class="alert" [class.alert-success]="fb.type === 'success'" [class.alert-error]="fb.type === 'error'">
           {{ fb.text }}
@@ -37,7 +40,7 @@
         <div class="alert alert-error">{{ sheetErr }}</div>
       }
 
-      <!-- Probador rápido de coincidencia -->
+      <!-- Simulador interactivo del algoritmo de emparejamiento difuso Tienda -> Supervisor -->
       <div class="tester-box">
         <div class="field-group tester-input">
           <label class="field-label" for="storeTester">Probar búsqueda de tienda → supervisor</label>
@@ -68,7 +71,7 @@
         }
       </div>
 
-      <!-- Buscador y tabla -->
+      <!-- Barra de filtrado y tabla con scroll horizontal seguro en pantallas móviles -->
       <div class="table-toolbar">
         <input
           class="field-input search-input"
