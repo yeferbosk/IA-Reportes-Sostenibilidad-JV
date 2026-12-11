@@ -10,6 +10,7 @@ import {
 } from '../utils/formatters';
 import { SheetsService } from './sheets.service';
 
+/** Clave de persistencia local para el historial y cola offline de reportes. */
 const REPORTS_STORAGE_KEY = 'jv_sost_reports_v6';
 
 /**
@@ -27,25 +28,36 @@ export class ReportHistoryService {
   private readonly _syncingRegistro = signal(false);
   private readonly _registroError = signal<string | null>(null);
 
+  /** Lista completa de reportes (locales, sincronizados y demos) ordenados por llegada. */
   readonly reports = this._reports.asReadonly();
+  /** Identificador del reporte actualmente expandido/seleccionado en la UI. */
   readonly selectedReportId = this._selectedReportId.asReadonly();
+  /** Indica si está en progreso la lectura de la pestaña `Registro` desde Sheets. */
   readonly syncingRegistro = this._syncingRegistro.asReadonly();
+  /** Error de la última sincronización de `Registro`, o `null`. */
   readonly registroError = this._registroError.asReadonly();
 
+  /** Total de reportes reales que aún no se han confirmado en Google Sheets. */
   readonly pendingSyncCount = computed(
     () => this._reports().filter((r) => r.sheetsSyncStatus !== 'synced' && !r.isDemo).length,
   );
 
+  /** Devuelve el reporte actualmente seleccionado o el más reciente del historial. */
   selectedReport(): SustainabilityReport | null {
     const id = this._selectedReportId();
     if (!id) return this._reports()[0] ?? null;
     return this._reports().find((r) => r.id === id) ?? this._reports()[0] ?? null;
   }
 
+  /** Establece qué reporte debe mostrarse como activo en el detalle o historial. */
   selectReport(id: string): void {
     this._selectedReportId.set(id);
   }
 
+  /**
+   * Inserta o actualiza un reporte ya analizado al inicio del historial,
+   * lo marca como seleccionado y persiste la caché en `localStorage`.
+   */
   recordAnalyzedReport(report: SustainabilityReport): SustainabilityReport {
     const next = [report, ...this._reports().filter((r) => r.id !== report.id)];
     this._reports.set(next);
@@ -99,6 +111,10 @@ export class ReportHistoryService {
     return report;
   }
 
+  /**
+   * Envía un reporte local a la función `/api/registro` para agregar su fila
+   * en Google Sheets y actualiza su `sheetsSyncStatus` (`synced` o `error`).
+   */
   async persistToGoogleSheets(reportId: string): Promise<SustainabilityReport> {
     const target = this._reports().find((r) => r.id === reportId);
     if (!target) {
@@ -129,6 +145,10 @@ export class ReportHistoryService {
     }
   }
 
+  /**
+   * Descarga todas las filas de la pestaña `Registro` en Google Sheets y las fusiona
+   * preservando cualquier reporte local pendiente o demo aún no subido.
+   */
   async syncRegistroFromSheets(): Promise<number> {
     this._syncingRegistro.set(true);
     this._registroError.set(null);
@@ -166,6 +186,7 @@ export class ReportHistoryService {
     }
   }
 
+  /** Reintenta secuencialmente el envío a Google Sheets de los reportes con estado pendiente/error. */
   async retryPendingSyncs(): Promise<{ synced: number; failed: number }> {
     const pending = this._reports().filter(
       (r) => r.sheetsSyncStatus !== 'synced' && !r.isDemo,
@@ -184,6 +205,7 @@ export class ReportHistoryService {
     return { synced, failed };
   }
 
+  /** Reevalúa el emparejamiento tienda -> supervisor de todo el historial tras actualizar `Supervisores`. */
   recalculateSupervisors(): void {
     const updated = this._reports().map((report) => {
       const lookup = this.sheetsService.lookupSupervisor(report.tienda);
@@ -202,6 +224,10 @@ export class ReportHistoryService {
     this.persistReports(updated);
   }
 
+  /**
+   * Genera un reporte de demostración realista (con tienda o sin tienda mencionada)
+   * para validar el tablero sin consumir cuota de Gemini ni ensuciar Google Sheets.
+   */
   createDemoReport(withStoreMentioned: boolean): Promise<SustainabilityReport> {
     const firstStore = this.sheetsService.entries()[0]?.tienda;
     const demoStore = withStoreMentioned
@@ -247,6 +273,7 @@ export class ReportHistoryService {
     });
   }
 
+  /** Elimina un reporte de la lista local y reajusta el reporte seleccionado si aplica. */
   deleteReport(id: string): void {
     const next = this._reports().filter((r) => r.id !== id);
     this._reports.set(next);
@@ -256,6 +283,7 @@ export class ReportHistoryService {
     this.persistReports(next);
   }
 
+  /** Vacía por completo el historial cacheado en el navegador (`localStorage`). */
   clearLocalCache(): void {
     this._reports.set([]);
     this._selectedReportId.set(null);
@@ -303,6 +331,7 @@ export class ReportHistoryService {
     );
   }
 
+  /** Descarga el historial completo de reportes en formato JSON estructurado legible. */
   exportAsJson(): void {
     const json = JSON.stringify(this._reports(), null, 2);
     this.downloadBlob(
@@ -311,16 +340,19 @@ export class ReportHistoryService {
     );
   }
 
+  /** Cuenta cuántos reportes tienen una tienda identificada (excluye `Sin tienda mencionada`). */
   countWithStore(): number {
     return this._reports().filter((r) => !isNoStoreMentioned(r.tienda)).length;
   }
 
+  /** Reemplaza un reporte existente por ID preservando su orden y guardando en caché. */
   private replaceReport(updated: SustainabilityReport): void {
     const next = this._reports().map((r) => (r.id === updated.id ? updated : r));
     this._reports.set(next);
     this.persistReports(next);
   }
 
+  /** Crea un enlace temporal de descarga en navegador y libera el ObjectURL tras disparar el clic. */
   private downloadBlob(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -330,6 +362,7 @@ export class ReportHistoryService {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  /** Carga los reportes persistidos en `localStorage` manejando errores de JSON corrupto. */
   private loadReports(): SustainabilityReport[] {
     try {
       const raw = localStorage.getItem(REPORTS_STORAGE_KEY);
@@ -341,6 +374,7 @@ export class ReportHistoryService {
     }
   }
 
+  /** Guarda de forma segura el arreglo completo de reportes en `localStorage`. */
   private persistReports(reports: SustainabilityReport[]): void {
     try {
       localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));

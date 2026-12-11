@@ -53,6 +53,10 @@ export class GeminiAudioService {
     }
   }
 
+  /**
+   * Convierte un `Blob` binario del micrófono o selector de archivo a cadena Base64 pura
+   * (sin el prefijo `data:<mime>;base64,`) usando `FileReader`.
+   */
   private blobToBase64(blob: Blob): Promise<string> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -72,6 +76,7 @@ export class GeminiAudioService {
     });
   }
 
+  /** Traduce errores HTTP o de red en mensajes accionables para el usuario final. */
   private describeError(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
       const serverMsg = (err.error as { error?: string } | undefined)?.error;

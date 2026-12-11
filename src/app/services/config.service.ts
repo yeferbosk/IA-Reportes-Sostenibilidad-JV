@@ -41,12 +41,18 @@ export class ConfigService {
   private readonly _healthLoaded = signal(false);
   private readonly _apiReachable = signal(false);
 
+  /** Snapshot reactivo de salud devuelto por la última consulta a `/api/health`. */
   readonly health = this._health.asReadonly();
+  /** Indica si ya finalizó al menos un chequeo inicial contra el backend serverless. */
   readonly healthLoaded = this._healthLoaded.asReadonly();
+  /** Verdadero cuando las Netlify Functions respondieron correctamente por HTTP. */
   readonly apiReachable = this._apiReachable.asReadonly();
 
+  /** Señal derivada que confirma si `GEMINI_API_KEY` está configurada en servidor. */
   readonly hasGeminiKey = computed(() => this._health().geminiConfigured);
+  /** Señal derivada que confirma si la Cuenta de Servicio de Google Sheets está activa. */
   readonly hasSheetsConfig = computed(() => this._health().sheetsConfigured);
+  /** Alias semántico que habilita escrituras directas en la pestaña `Registro`. */
   readonly canWriteToSheets = computed(() => this._health().sheetsConfigured);
 
   /** Consulta `/api/health` al iniciar la aplicación para conocer el estado de `.env` / Netlify. */

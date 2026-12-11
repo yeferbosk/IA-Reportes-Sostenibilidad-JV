@@ -13,20 +13,24 @@ import {
 } from '../utils/store-matcher';
 import { ConfigService } from './config.service';
 
+/** Clave de persistencia local para el directorio de supervisores (caché offline). */
 const DIRECTORY_CACHE_KEY = 'jv_sost_directory_cache_v6';
 
+/** Estructura serializada en `localStorage` para el directorio `Supervisores`. */
 interface CachedDirectory {
   entries: StoreSupervisorEntry[];
   syncedAt: string;
   sourceLabel: string;
 }
 
+/** Carga útil devuelta por `GET /api/supervisores`. */
 interface SupervisoresApiResponse {
   entries: StoreSupervisorEntry[];
   syncedAt: string;
   sourceLabel: string;
 }
 
+/** Carga útil devuelta por `GET /api/registro`. */
 interface RegistroApiResponse {
   reports: SustainabilityReport[];
 }
@@ -46,10 +50,15 @@ export class SheetsService {
   private readonly _lastSyncedAt = signal<string | null>(null);
   private readonly _sourceLabel = signal<string>('Cuenta de Servicio');
 
+  /** Catálogo reactivo de tiendas y supervisores cargados. */
   readonly entries = this._entries.asReadonly();
+  /** Indica si hay una sincronización en curso contra Google Sheets. */
   readonly loading = this._loading.asReadonly();
+  /** Último mensaje de error en operaciones de directorio, o `null` si todo está sano. */
   readonly error = this._error.asReadonly();
+  /** Marca temporal ISO de la última sincronización exitosa del directorio. */
   readonly lastSyncedAt = this._lastSyncedAt.asReadonly();
+  /** Etiqueta legible del origen actual (`Cuenta de Servicio`, `CSV (...)`, `Caché local`). */
   readonly sourceLabel = this._sourceLabel.asReadonly();
 
   constructor() {
@@ -124,6 +133,7 @@ export class SheetsService {
     );
   }
 
+  /** Extrae mensajes de error detallados de respuestas HTTP fallidas de Netlify Functions. */
   private extractApiError(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
       const bodyError = (err.error as { error?: string } | undefined)?.error;
@@ -136,6 +146,7 @@ export class SheetsService {
     return err instanceof Error ? err.message : 'Error inesperado consultando Google Sheets.';
   }
 
+  /** Restaura desde `localStorage` el último directorio válido para arranque instantáneo. */
   private restoreCache(): void {
     try {
       const raw = localStorage.getItem(DIRECTORY_CACHE_KEY);
@@ -151,6 +162,7 @@ export class SheetsService {
     }
   }
 
+  /** Guarda una copia en caché local del directorio tras sincronizar con Google Sheets. */
   private saveCache(cache: CachedDirectory): void {
     try {
       localStorage.setItem(DIRECTORY_CACHE_KEY, JSON.stringify(cache));
