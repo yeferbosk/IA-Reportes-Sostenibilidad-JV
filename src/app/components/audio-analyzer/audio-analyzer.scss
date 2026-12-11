@@ -1,3 +1,4 @@
+// Escenario móvil centrado con prioridad visual al botón grande de grabación
 .mobile-stage {
   max-width: 680px;
   margin: 0 auto;
@@ -6,6 +7,7 @@
   gap: 18px;
 }
 
+// Tarjeta de captura: soporta drag-and-drop con borde resaltado en rojo institucional
 .hero-recorder {
   padding: 18px 16px 20px;
   display: flex;
@@ -35,6 +37,7 @@
   cursor: pointer;
 }
 
+// Zona central del botón circular protagonista (164px móvil / 184px tablet+)
 .center-mic-zone {
   display: flex;
   flex-direction: column;
@@ -217,6 +220,7 @@
   gap: 6px;
 }
 
+// Tarjeta de ficha estructurada devuelta por Gemini + Google Sheets (campos en cuadrícula 1->2 cols)
 .result-badges,
 .result-header-actions {
   display: flex;

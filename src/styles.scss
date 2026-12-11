@@ -1,3 +1,7 @@
+// ============================================================================
+// Design System Global - Juan Valdez® | IA Sostenibilidad Procafecol
+// Paleta corporativa extraída del logotipo oficial (#D70021 rojo y #FFFFFF)
+// ============================================================================
 :root {
   /* Paleta oficial extraída de la imagen de marca Juan Valdez */
   --jv-red: #d70021;
@@ -33,6 +37,7 @@
   --radius-pill: 999px;
 }
 
+// Reinicio base y tipografía principal Mobile-First
 *,
 *::before,
 *::after {
@@ -56,6 +61,7 @@ body {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+// Sistema de botones accesibles (área táctil >= 42px en estándar y 48px en CTA móvil)
 .btn {
   display: inline-flex;
   align-items: center;
@@ -142,6 +148,7 @@ body {
   border-radius: 13px;
 }
 
+// Tarjetas modulares y etiquetas de estado (sincronizado, pendiente, neutro)
 .jv-card {
   background: var(--jv-white);
   border: 1px solid var(--jv-border);
@@ -315,6 +322,7 @@ body {
   }
 }
 
+// Listas numeradas de Siguientes Pasos, citas de transcripción y animaciones
 .jv-steps-list {
   list-style: none;
   margin: 0;

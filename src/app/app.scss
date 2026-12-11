@@ -1,3 +1,4 @@
+// Estructura principal: cabecera fija roja #D70021, contenido con padding seguro móvil y nav inferior
 .app-shell {
   min-height: 100dvh;
   display: flex;
@@ -156,6 +157,7 @@
   }
 }
 
+// Contenedor central con compensación inferior (84px + safe-area) para no tapar contenido con la barra móvil
 .main-container {
   flex: 1;
   width: 100%;
@@ -168,6 +170,7 @@
   }
 }
 
+// Navegación inferior fija tipo app móvil (oculta automáticamente en tablet/desktop)
 .mobile-bottom-nav {
   position: fixed;
   left: 0;
