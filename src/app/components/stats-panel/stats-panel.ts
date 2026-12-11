@@ -3,6 +3,7 @@ import { ReportHistoryService } from '../../services/report-history.service';
 import { SheetsService } from '../../services/sheets.service';
 import { isNoStoreMentioned } from '../../utils/formatters';
 
+/** Fila normalizada para renderizar barras comparativas por tienda o supervisor. */
 interface BreakdownRow {
   label: string;
   sublabel?: string;
@@ -25,22 +26,28 @@ export class StatsPanelComponent {
   protected readonly reportHistory = inject(ReportHistoryService);
   protected readonly sheetsService = inject(SheetsService);
 
+  /** Mensaje de estado mostrado al refrescar métricas desde Google Sheets. */
   protected readonly feedback = signal<string | null>(null);
 
+  /** Conteo total de reportes actualmente cargados en el tablero. */
   protected readonly totalReports = computed(() => this.reportHistory.reports().length);
 
+  /** Número de reportes en los que se identificó una tienda Juan Valdez®. */
   protected readonly withStoreCount = computed(
     () => this.reportHistory.reports().filter((r) => !isNoStoreMentioned(r.tienda)).length,
   );
 
+  /** Número de reportes generales sin mención específica de tienda. */
   protected readonly withoutStoreCount = computed(
     () => this.totalReports() - this.withStoreCount(),
   );
 
+  /** Cantidad de reportes confirmados exitosamente en la pestaña `Registro`. */
   protected readonly syncedCount = computed(
     () => this.reportHistory.reports().filter((r) => r.sheetsSyncStatus === 'synced').length,
   );
 
+  /** Total de tiendas distintas que aparecen en los reportes capturados. */
   protected readonly uniqueStoresCount = computed(() => {
     const stores = new Set<string>();
     for (const r of this.reportHistory.reports()) {
@@ -51,6 +58,7 @@ export class StatsPanelComponent {
     return stores.size;
   });
 
+  /** Total de supervisores únicos asignados automáticamente mediante coincidencia exacta/difusa. */
   protected readonly uniqueSupervisorsCount = computed(() => {
     const supervisors = new Set<string>();
     for (const r of this.reportHistory.reports()) {
@@ -61,12 +69,14 @@ export class StatsPanelComponent {
     return supervisors.size;
   });
 
+  /** Porcentaje de audios donde se logró detectar una tienda específica. */
   protected readonly storeCoveragePercent = computed(() => {
     const total = this.totalReports();
     if (total === 0) return 0;
     return Math.round((this.withStoreCount() / total) * 100);
   });
 
+  /** Top 6 de tiendas (o categoría `Sin tienda mencionada`) con mayor volumen de reportes. */
   protected readonly topStores = computed<BreakdownRow[]>(() => {
     const counts = new Map<string, { count: number; supervisor: string }>();
     for (const r of this.reportHistory.reports()) {
@@ -90,6 +100,7 @@ export class StatsPanelComponent {
       }));
   });
 
+  /** Top 6 de supervisores ordenados por cantidad de reportes asignados en tiendas reconocidas. */
   protected readonly topSupervisors = computed<BreakdownRow[]>(() => {
     const counts = new Map<string, number>();
     for (const r of this.reportHistory.reports()) {
@@ -107,6 +118,7 @@ export class StatsPanelComponent {
       }));
   });
 
+  /** Consulta de nuevo la pestaña `Registro` en Google Sheets para recalcular todos los KPI. */
   protected async refreshFromRegistro(): Promise<void> {
     this.feedback.set(null);
     try {

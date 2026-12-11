@@ -18,12 +18,16 @@ export class StoreDirectoryComponent {
   protected readonly sheetsService = inject(SheetsService);
   private readonly reportHistory = inject(ReportHistoryService);
 
+  /** Término de búsqueda para filtrar la tabla `TIENDA -> SUPERVISOR`. */
   protected readonly searchTerm = signal('');
+  /** Entrada manual del simulador para probar coincidencias exactas o difusas de tiendas. */
   protected readonly testStoreInput = signal('');
+  /** Mensaje de confirmación o error tras refrescar el directorio desde Sheets. */
   protected readonly localFeedback = signal<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
 
+  /** Entradas de la pestaña `Supervisores` filtradas por nombre de tienda o supervisor. */
   protected readonly filteredEntries = computed(() => {
     const q = this.searchTerm().trim().toLowerCase();
     const list = this.sheetsService.entries();
@@ -35,12 +39,14 @@ export class StoreDirectoryComponent {
     );
   });
 
+  /** Resultado en tiempo real del algoritmo difuso para el texto escrito en el probador. */
   protected readonly testLookupResult = computed(() => {
     const query = this.testStoreInput().trim();
     if (!query) return null;
     return this.sheetsService.lookupSupervisor(query);
   });
 
+  /** Fuerza una lectura fresca de `Supervisores` en Sheets y recalcula los reportes locales. */
   protected async syncFromGoogleSheets(): Promise<void> {
     this.localFeedback.set(null);
     try {

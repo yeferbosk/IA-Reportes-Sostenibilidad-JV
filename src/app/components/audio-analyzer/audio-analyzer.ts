@@ -9,6 +9,7 @@ import { ReportHistoryService } from '../../services/report-history.service';
 import { SheetsService } from '../../services/sheets.service';
 import { formatBytes, formatDuration, isNoStoreMentioned } from '../../utils/formatters';
 
+/** Etapas visuales del flujo de procesamiento de audio con Gemini y Google Sheets. */
 type AnalysisStage = 'idle' | 'analyzing-gemini' | 'done';
 
 /**
@@ -28,20 +29,31 @@ export class AudioAnalyzerComponent implements OnDestroy {
   protected readonly reportHistory = inject(ReportHistoryService);
   private readonly geminiService = inject(GeminiAudioService);
 
+  /** Audio actualmente capturado o seleccionado en espera/después de análisis. */
   protected readonly audioInput = signal<AudioInputData | null>(null);
+  /** Resalta visualmente la tarjeta de carga al arrastrar un archivo sobre ella. */
   protected readonly dragActive = signal(false);
+  /** Verdadero mientras el micrófono del navegador está grabando chunks de voz. */
   protected readonly isRecording = signal(false);
+  /** Controla si al detener la grabación se dispara de inmediato `analyzeCurrentAudio()`. */
   protected readonly autoSubmitOnStop = signal(true);
+  /** Contador de segundos transcurridos durante una grabación en curso. */
   protected readonly recordingSeconds = signal(0);
+  /** Etapa actual del análisis (`idle`, `analyzing-gemini`, `done`). */
   protected readonly stage = signal<AnalysisStage>('idle');
+  /** Mensaje de error bloqueante mostrado bajo la zona de captura o botón analizar. */
   protected readonly errorMessage = signal<string | null>(null);
+  /** Advertencia parcial (p. ej. Gemini respondió pero faltó escribir en Sheets). */
   protected readonly warningMessage = signal<string | null>(null);
+  /** Clave temporal (`json` o `transcription`) para confirmar visualmente copiado en portapapeles. */
   protected readonly copiedField = signal<string | null>(null);
 
+  /** Ficha del reporte actualmente seleccionado para mostrarse debajo de los controles. */
   protected readonly currentReport = computed<SustainabilityReport | null>(() =>
     this.reportHistory.selectedReport(),
   );
 
+  /** Señal derivada que bloquea controles duplicados mientras Gemini procesa el audio. */
   protected readonly isBusy = computed(() => this.stage() === 'analyzing-gemini');
 
   private mediaRecorder: MediaRecorder | null = null;
@@ -53,21 +65,25 @@ export class AudioAnalyzerComponent implements OnDestroy {
   protected readonly formatDuration = formatDuration;
   protected readonly isNoStoreMentioned = isNoStoreMentioned;
 
+  /** Libera micrófono activo y ObjectURL del audio al destruir el componente. */
   ngOnDestroy(): void {
     this.stopRecordingInternal(true);
     this.revokeCurrentAudioUrl();
   }
 
+  /** Activa el estado visual de arrastre cuando se acerca un archivo de audio. */
   protected onDragOver(event: DragEvent): void {
     event.preventDefault();
     this.dragActive.set(true);
   }
 
+  /** Desactiva el estado visual de arrastre al salir del área de carga. */
   protected onDragLeave(event: DragEvent): void {
     event.preventDefault();
     this.dragActive.set(false);
   }
 
+  /** Recibe el primer archivo soltado en la tarjeta y valida su formato de audio. */
   protected onDrop(event: DragEvent): void {
     event.preventDefault();
     this.dragActive.set(false);
@@ -77,6 +93,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Procesa el archivo elegido desde `<input type="file">` y limpia el input para reutilizarlo. */
   protected onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -86,6 +103,10 @@ export class AudioAnalyzerComponent implements OnDestroy {
     input.value = '';
   }
 
+  /**
+   * Alterna entre iniciar y detener la grabación en vivo con `MediaRecorder`.
+   * Al detener, ensambla el `Blob` y, si `autoSubmitOnStop` está activo, envía a Gemini.
+   */
   protected async onBigRecordButtonClick(): Promise<void> {
     if (this.isBusy()) return;
 
@@ -166,6 +187,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Actualiza la duración exacta del audio una vez que el reproductor `<audio>` lee sus metadatos. */
   protected onAudioMetadataLoaded(event: Event): void {
     const audioEl = event.target as HTMLAudioElement;
     const current = this.audioInput();
@@ -178,6 +200,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Limpia el audio cargado, revoca su URL temporal y reinicia alertas en pantalla. */
   protected clearAudio(): void {
     this.revokeCurrentAudioUrl();
     this.audioInput.set(null);
@@ -185,6 +208,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     this.warningMessage.set(null);
   }
 
+  /** Envía el audio actual a `/api/analyze`, registra el resultado y refresca el directorio si estaba vacío. */
   protected async analyzeCurrentAudio(): Promise<void> {
     const audio = this.audioInput();
     if (!audio || this.isBusy()) return;
@@ -218,6 +242,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Reintenta guardar en la pestaña `Registro` un reporte previamente analizado. */
   protected async retryPersistReport(reportId: string): Promise<void> {
     this.errorMessage.set(null);
     this.warningMessage.set(null);
@@ -227,16 +252,19 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Genera un caso demo local (con o sin mención de tienda) para pruebas rápidas de interfaz. */
   protected async runDemo(withStore: boolean): Promise<void> {
     this.errorMessage.set(null);
     this.warningMessage.set(null);
     await this.reportHistory.createDemoReport(withStore);
   }
 
+  /** Recalcula los supervisores del historial local contra el maestro `Supervisores` vigente. */
   protected recalculateCurrentSupervisor(): void {
     this.reportHistory.recalculateSupervisors();
   }
 
+  /** Copia al portapapeles el objeto JSON con exactamente los encabezados de la hoja `Registro`. */
   protected copyJson(report: SustainabilityReport): void {
     const payload = {
       ID: report.id,
@@ -250,10 +278,12 @@ export class AudioAnalyzerComponent implements OnDestroy {
     this.copyToClipboard(JSON.stringify(payload, null, 2), 'json');
   }
 
+  /** Copia al portapapeles el texto literal de la transcripción generada por Gemini. */
   protected copyTranscription(report: SustainabilityReport): void {
     this.copyToClipboard(report.transcripcion, 'transcription');
   }
 
+  /** Valida extensión/MIME del archivo subido y reemplaza el audio activo en memoria. */
   private setUploadedAudio(file: File): void {
     this.errorMessage.set(null);
     this.warningMessage.set(null);
@@ -279,11 +309,13 @@ export class AudioAnalyzerComponent implements OnDestroy {
     });
   }
 
+  /** Reemplaza el audio activo revocando antes el ObjectURL previo para evitar fugas de memoria. */
   private replaceAudio(next: AudioInputData): void {
     this.revokeCurrentAudioUrl();
     this.audioInput.set(next);
   }
 
+  /** Libera la URL `blob:` generada localmente en el navegador cuando ya no se usa. */
   private revokeCurrentAudioUrl(): void {
     const prev = this.audioInput();
     if (prev?.objectUrl) {
@@ -291,6 +323,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Selecciona el primer códec de grabación soportado por el navegador (priorizando Opus). */
   private pickRecorderMimeType(): string {
     const candidates = [
       'audio/webm;codecs=opus',
@@ -306,6 +339,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     return '';
   }
 
+  /** Detiene cronómetro y `MediaRecorder`, opcionalmente descartando el audio al destruir vista. */
   private stopRecordingInternal(discard: boolean): void {
     if (this.recordingIntervalId) {
       clearInterval(this.recordingIntervalId);
@@ -323,6 +357,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
+  /** Cierra todas las pistas de hardware (`MediaStreamTrack`) para apagar el indicador de micrófono. */
   private cleanupMediaStream(): void {
     if (this.mediaStream) {
       for (const track of this.mediaStream.getTracks()) {
@@ -333,6 +368,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
     this.mediaRecorder = null;
   }
 
+  /** Escribe texto en el portapapeles y activa una confirmación visual durante 2 segundos. */
   private async copyToClipboard(text: string, fieldKey: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(text);
