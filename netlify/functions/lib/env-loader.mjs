@@ -1,5 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { normalizePemPrivateKey } from './google-auth.mjs';
+
+/** Retira comillas envolventes simples o dobles frecuentes al copiar valores desde `.env`. */
+function stripOuterQuotes(value) {
+  const trimmed = value.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
 
 /**
  * Parsea un archivo `.env` respetando comillas y secuencias `\n` (necesarias para llaves RSA).
@@ -38,11 +52,11 @@ export function loadServerEnv(rootDir = process.cwd()) {
   const getVar = (key, fallback = '') => {
     const netlifyEnv = globalThis.Netlify?.env?.get?.(key);
     if (typeof netlifyEnv === 'string' && netlifyEnv.length > 0) {
-      return netlifyEnv.replace(/\\n/g, '\n').trim();
+      return stripOuterQuotes(netlifyEnv).replace(/\\+r?n/g, '\n').trim();
     }
     const fromProcess = process.env[key];
     if (typeof fromProcess === 'string' && fromProcess.length > 0) {
-      return fromProcess.replace(/\\n/g, '\n').trim();
+      return stripOuterQuotes(fromProcess).replace(/\\+r?n/g, '\n').trim();
     }
     const fromFile = fileVars[key];
     return typeof fromFile === 'string' && fromFile.length > 0 ? fromFile.trim() : fallback;
@@ -57,7 +71,7 @@ export function loadServerEnv(rootDir = process.cwd()) {
       if (parsed?.client_email && parsed?.private_key) {
         envJsonCreds = {
           clientEmail: String(parsed.client_email).trim(),
-          privateKey: String(parsed.private_key).replace(/\\n/g, '\n'),
+          privateKey: normalizePemPrivateKey(String(parsed.private_key)),
         };
       }
     } catch {
@@ -67,8 +81,9 @@ export function loadServerEnv(rootDir = process.cwd()) {
 
   const clientEmail =
     envJsonCreds?.clientEmail || getVar('GOOGLE_SERVICE_ACCOUNT_EMAIL');
-  const privateKey =
-    envJsonCreds?.privateKey || getVar('GOOGLE_PRIVATE_KEY');
+  const privateKey = normalizePemPrivateKey(
+    envJsonCreds?.privateKey || getVar('GOOGLE_PRIVATE_KEY'),
+  );
 
   return {
     port: Number.parseInt(getVar('PORT', '3001'), 10) || 3001,
