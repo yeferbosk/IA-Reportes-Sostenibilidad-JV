@@ -52,7 +52,15 @@ const server = http.createServer(async (req, res) => {
 
     const webRes = await handler(webReq);
     res.writeHead(webRes.status, Object.fromEntries(webRes.headers.entries()));
-    res.end(await webRes.text());
+    // Reenvía chunks de forma progresiva para soportar respuestas streaming (NDJSON) en local.
+    if (webRes.body) {
+      for await (const chunk of webRes.body) {
+        res.write(chunk);
+      }
+      res.end();
+    } else {
+      res.end(await webRes.text());
+    }
   } catch (err) {
     const errRes = jsonResponse(500, {
       error: err instanceof Error ? err.message : 'Error ejecutando función local.',
