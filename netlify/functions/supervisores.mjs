@@ -6,6 +6,10 @@ import {
   readSheetValues,
 } from './lib/sustainability-core.mjs';
 
+/**
+ * `GET /api/supervisores`
+ * Lee y normaliza las columnas `TIENDA` y `SUPERVISOR` desde Google Sheets.
+ */
 export default async () => {
   try {
     const env = loadServerEnv();

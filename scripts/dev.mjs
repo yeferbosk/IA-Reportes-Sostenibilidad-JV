@@ -1,3 +1,7 @@
+/**
+ * Orquestador de desarrollo local (`npm start`): ejecuta simultáneamente el servidor
+ * local de Netlify Functions (`127.0.0.1:3001`) y Angular dev server (`4200`) con proxy `/api`.
+ */
 import { spawn } from 'node:child_process';
 
 const extraArgs = process.argv.slice(2);

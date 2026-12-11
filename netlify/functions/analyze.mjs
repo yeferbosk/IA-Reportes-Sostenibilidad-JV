@@ -11,6 +11,14 @@ import {
   readSheetValues,
 } from './lib/sustainability-core.mjs';
 
+/**
+ * `POST /api/analyze`
+ * Flujo completo serverless:
+ * 1. Obtiene el catálogo vivo de tiendas (`Supervisores`).
+ * 2. Envía el audio + listado a Gemini API solicitando salida JSON estructurada.
+ * 3. Genera `ID` secuencial y `FECHA` (`AAAA/MM/DD:HH:MM:SS`), cruza `SUPERVISOR TIENDA`
+ *    y registra la fila automáticamente en la pestaña `Registro`.
+ */
 export default async (req) => {
   if (req.method !== 'POST') {
     return jsonResponse(405, { error: 'Método no permitido. Usa POST.' });

@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * Parsea un archivo `.env` respetando comillas y secuencias `\n` (necesarias para llaves RSA).
+ */
 export function parseDotEnv(content) {
   const result = {};
   for (const rawLine of content.split(/\r?\n/)) {
@@ -22,6 +25,10 @@ export function parseDotEnv(content) {
   return result;
 }
 
+/**
+ * Carga la configuración del servidor exclusivamente desde variables de entorno
+ * (`Netlify.env`, `process.env` o `.env` local) sin requerir archivos `.json` en disco.
+ */
 export function loadServerEnv(rootDir = process.cwd()) {
   const envPath = path.join(rootDir, '.env');
   const fileVars = fs.existsSync(envPath)

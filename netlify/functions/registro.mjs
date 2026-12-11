@@ -6,6 +6,10 @@ import {
   readSheetValues,
 } from './lib/sustainability-core.mjs';
 
+/**
+ * `GET / POST /api/registro`
+ * Lista los reportes almacenados en la pestaña `Registro` o agrega una fila pendiente.
+ */
 export default async (req) => {
   try {
     const env = loadServerEnv();

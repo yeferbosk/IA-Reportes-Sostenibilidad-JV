@@ -1,3 +1,7 @@
+/**
+ * Adaptador HTTP ligero para ejecutar localmente los handlers Web Request/Response
+ * de `netlify/functions/*.mjs` durante `npm start` sin requerir `netlify-cli`.
+ */
 import http from 'node:http';
 import analyzeHandler from '../netlify/functions/analyze.mjs';
 import healthHandler from '../netlify/functions/health.mjs';

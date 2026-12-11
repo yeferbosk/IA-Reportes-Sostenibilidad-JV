@@ -38,10 +38,12 @@ export function jsonResponse(status, body) {
   });
 }
 
+/** Formatea una fecha en hora local estricta `AAAA/MM/DD:HH:MM:SS`. */
 export function formatFechaProcafecol(date = new Date()) {
   return `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}:${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
 }
 
+/** Genera un ID único secuencial diario (`JV-SOST-AAAAMMDD-NNN`) sin colisionar con `Registro`. */
 export function generateReportId(date, existingReports = []) {
   const datePart = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
   const prefix = `JV-SOST-${datePart}-`;
@@ -391,6 +393,7 @@ export function sanitizeAudioMimeType(mimeType, fileName) {
   return (ext && extMap[ext]) || 'audio/mp3';
 }
 
+/** Lee un rango de Google Sheets API v4 autenticando mediante Cuenta de Servicio. */
 export async function readSheetValues(env, range) {
   const token = await tokenManager.getAccessToken(
     env.serviceAccountEmail,
@@ -413,6 +416,7 @@ export async function readSheetValues(env, range) {
   return payload.values || [];
 }
 
+/** Inserta una nueva fila en la pestaña `Registro` respetando el orden exacto de sus 7 columnas. */
 export async function appendRegistroRow(env, report) {
   const token = await tokenManager.getAccessToken(
     env.serviceAccountEmail,
@@ -454,6 +458,10 @@ export async function appendRegistroRow(env, report) {
   }
 }
 
+/**
+ * Envía el audio codificado en Base64 junto con el catálogo de `Supervisores` a Gemini API
+ * (`generativelanguage.googleapis.com/v1beta`) exigiendo JSON estructurado vía `responseSchema`.
+ */
 export async function callGeminiAudio(env, { audioBase64, mimeType, fileName }, storeDirectory) {
   if (!env.geminiApiKey) {
     throw new Error('Falta GEMINI_API_KEY en el archivo .env o en variables de entorno.');

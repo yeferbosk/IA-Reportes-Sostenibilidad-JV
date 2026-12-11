@@ -1,6 +1,10 @@
 import { loadServerEnv } from './lib/env-loader.mjs';
 import { jsonResponse } from './lib/sustainability-core.mjs';
 
+/**
+ * `GET /api/health`
+ * Expone el estado de configuración de Gemini y la Cuenta de Servicio sin filtrar secretos.
+ */
 export default async () => {
   const env = loadServerEnv();
   return jsonResponse(200, {

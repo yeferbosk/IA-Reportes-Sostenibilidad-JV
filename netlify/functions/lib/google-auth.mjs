@@ -11,10 +11,17 @@ function toBase64Url(input) {
     .replace(/\//g, '_');
 }
 
+/**
+ * Administra tokens OAuth 2.0 para Google Sheets API v4 firmando aserciones JWT RS256
+ * con la llave privada PKCS#8 de la Cuenta de Servicio (sin dependencias externas).
+ */
 export class ServiceAccountTokenManager {
   #cachedToken = null;
   #expiresAtMs = 0;
 
+  /**
+   * Retorna un `access_token` vigente reutilizando el token en caché hasta 60s antes de expirar.
+   */
   async getAccessToken(clientEmail, privateKey) {
     if (!clientEmail || !privateKey) {
       throw new Error(
