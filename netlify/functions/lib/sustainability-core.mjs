@@ -444,6 +444,63 @@ export async function readSheetValues(env, range) {
   return payload.values || [];
 }
 
+/**
+ * Lee simultáneamente las pestañas `Supervisores` y `Registro` usando `values:batchGet`
+ * (una sola petición HTTP + un solo token) con fallback tolerante si una pestaña falla.
+ */
+export async function readDirectoryAndRegistro(env) {
+  if (!env.googleSheetsId) {
+    throw new Error(
+      'Falta GOOGLE_SHEETS_ID en el archivo .env o en variables de entorno de Netlify.',
+    );
+  }
+
+  const supRange = `${env.supervisorsSheetName}!A:B`;
+  const regRange = `${env.registroSheetName}!A:G`;
+  const token = await tokenManager.getAccessToken(
+    env.serviceAccountEmail,
+    env.serviceAccountPrivateKey,
+  );
+
+  const url =
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.googleSheetsId)}` +
+    `/values:batchGet?ranges=${encodeURIComponent(supRange)}&ranges=${encodeURIComponent(regRange)}`;
+
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const payload = await response.json();
+
+  if (response.ok && Array.isArray(payload?.valueRanges)) {
+    const supValues = payload.valueRanges[0]?.values || [];
+    const regValues = payload.valueRanges[1]?.values || [];
+    return {
+      directory: mapRowsToStoreSupervisors(supValues),
+      existingReports: mapRowsToRegistroReports(regValues),
+      sheetsWarning: null,
+    };
+  }
+
+  // Fallback paralelo por pestaña si una hoja fue renombrada o no existe aún.
+  const [supRes, regRes] = await Promise.allSettled([
+    readSheetValues(env, supRange),
+    readSheetValues(env, regRange),
+  ]);
+
+  const directory =
+    supRes.status === 'fulfilled' ? mapRowsToStoreSupervisors(supRes.value) : [];
+  const existingReports =
+    regRes.status === 'fulfilled' ? mapRowsToRegistroReports(regRes.value) : [];
+  const sheetsWarning =
+    supRes.status === 'rejected'
+      ? supRes.reason instanceof Error
+        ? supRes.reason.message
+        : 'Error leyendo Supervisores.'
+      : null;
+
+  return { directory, existingReports, sheetsWarning };
+}
+
 /** Inserta una nueva fila en la pestaña `Registro` respetando el orden exacto de sus 7 columnas. */
 export async function appendRegistroRow(env, report) {
   if (!env.googleSheetsId) {
@@ -527,20 +584,44 @@ REGLA CRÍTICA PARA IDENTIFICAR LA TIENDA ("tienda"):
   const systemInstruction = `Eres el agente de Inteligencia Artificial oficial del Área de Sostenibilidad de Procafecol S.A. (Juan Valdez®).
 
 TU MISIÓN Y CONTEXTO OPERATIVO:
-Procesas notas de voz y reportes de audio enviados principalmente desde teléfonos móviles por equipos de tienda, baristas, administradores, auditores y gestores de campo sobre iniciativas, novedades o incidentes de sostenibilidad en tiendas Juan Valdez (gestión de residuos sólidos, separación en fuente, aprovechamiento de borra de café, vasos reutilizables, empaques compostables, eficiencia de agua y energía, mantenimiento de puntos ecológicos, cultura sostenible, proveedores y comunidad caficultora).
+Procesas notas de voz y reportes de audio grabados desde teléfonos móviles por supervisores y profesionales del Área de Sostenibilidad de Procafecol durante sus visitas a tiendas Juan Valdez®, documentando incidencias ambientales/operativas o el estado general de sostenibilidad de cada tienda (gestión de residuos sólidos, separación en fuente, aprovechamiento de borra de café, vasos reutilizables, empaques compostables, eficiencia de agua y energía, mantenimiento de puntos ecológicos y cultura sostenible).
 
 TAREA QUE DEBES REALIZAR AL RECIBIR EL AUDIO:
 1. Escuchar el audio completo de principio a fin y generar su transcripción literal fiel ("transcripcion").
 2. Redactar un resumen ejecutivo claro ("resumen") pensado para registrarse en la hoja "${env.registroSheetName}" del área de Sostenibilidad Procafecol (2 a 4 oraciones directas con los hechos clave).
 3. Definir entre 2 y 5 acciones concretas y priorizadas ("siguientesPasos") que indiquen qué debe hacerse a continuación según lo reportado en el audio.
-4. Identificar con máxima precisión la tienda mencionada en el audio ("tienda").
+4. Identificar con máxima precisión la tienda visitada o mencionada en el audio ("tienda").
 5. Clasificar el eje temático ("categoriaSostenibilidad") y nivel de prioridad ("prioridad": "Alta", "Media" o "Baja").
 ${catalogInstruction}
 
 FORMATO DE SALIDA:
 Responde ÚNICAMENTE con un objeto JSON válido que cumpla exactamente el esquema JSON configurado (sin Markdown, sin texto adicional).`;
 
-  const requestBody = {
+  const responseSchema = {
+    type: 'OBJECT',
+    properties: {
+      transcripcion: { type: 'STRING' },
+      resumen: { type: 'STRING' },
+      siguientesPasos: { type: 'ARRAY', items: { type: 'STRING' } },
+      tienda: { type: 'STRING' },
+      categoriaSostenibilidad: { type: 'STRING' },
+      prioridad: { type: 'STRING', enum: ['Alta', 'Media', 'Baja'] },
+    },
+    required: [
+      'transcripcion',
+      'resumen',
+      'siguientesPasos',
+      'tienda',
+      'categoriaSostenibilidad',
+      'prioridad',
+    ],
+  };
+
+  // En modelos Gemini 2.5 Flash desactivar thinkingBudget evita varios segundos extra de latencia y timeouts HTTP en Netlify.
+  const disableThinking =
+    /gemini-2\.5/i.test(env.geminiModel) && !/pro/i.test(env.geminiModel);
+
+  const buildRequestBody = (withThinkingZero) => ({
     systemInstruction: { parts: [{ text: systemInstruction }] },
     contents: [
       {
@@ -556,36 +637,37 @@ Responde ÚNICAMENTE con un objeto JSON válido que cumpla exactamente el esquem
     generationConfig: {
       temperature: 0.15,
       responseMimeType: 'application/json',
-      responseSchema: {
-        type: 'OBJECT',
-        properties: {
-          transcripcion: { type: 'STRING' },
-          resumen: { type: 'STRING' },
-          siguientesPasos: { type: 'ARRAY', items: { type: 'STRING' } },
-          tienda: { type: 'STRING' },
-          categoriaSostenibilidad: { type: 'STRING' },
-          prioridad: { type: 'STRING', enum: ['Alta', 'Media', 'Baja'] },
-        },
-        required: [
-          'transcripcion',
-          'resumen',
-          'siguientesPasos',
-          'tienda',
-          'categoriaSostenibilidad',
-          'prioridad',
-        ],
-      },
+      responseSchema,
+      ...(withThinkingZero ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
     },
-  };
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel)}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(requestBody),
   });
 
-  const payload = await response.json();
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.geminiModel)}:generateContent?key=${encodeURIComponent(env.geminiApiKey)}`;
+
+  let response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(buildRequestBody(disableThinking)),
+    signal: AbortSignal.timeout(52_000),
+  });
+  let payload = await response.json();
+
+  // Si un modelo personalizado rechaza `thinkingConfig`, reintentar automáticamente sin ese campo.
+  if (
+    !response.ok &&
+    disableThinking &&
+    response.status === 400 &&
+    /thinking/i.test(String(payload?.error?.message || ''))
+  ) {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildRequestBody(false)),
+      signal: AbortSignal.timeout(52_000),
+    });
+    payload = await response.json();
+  }
+
   if (!response.ok) {
     throw new Error(
       `Error Gemini API (${response.status}): ${payload?.error?.message || 'Verifica GEMINI_API_KEY.'}`,
