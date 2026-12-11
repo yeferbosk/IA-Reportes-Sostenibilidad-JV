@@ -6,22 +6,29 @@ import {
   SustainabilityReport,
 } from '../models/sustainability.models';
 
-const MAX_INLINE_AUDIO_BYTES = 4 * 1024 * 1024; // 4 MB raw (~5.3 MB Base64, compatible con límite de 6 MB en Netlify Functions)
+/**
+ * Límite de 4 MB crudos (~5.3 MB codificados en Base64) para mantenerse
+ * por debajo del tope síncrono de 6 MB en Netlify Functions.
+ */
+const MAX_INLINE_AUDIO_BYTES = 4 * 1024 * 1024;
 
+/** Respuesta devuelta por `POST /api/analyze` tras analizar con Gemini y persistir en Sheets. */
 export interface ServerAnalyzeResponse {
   report: SustainabilityReport;
   warning?: string | null;
 }
 
+/**
+ * Cliente Angular encargado de codificar el audio del dispositivo y enviarlo
+ * al endpoint serverless `/api/analyze` sin exponer claves de Gemini en el navegador.
+ */
 @Injectable({ providedIn: 'root' })
 export class GeminiAudioService {
   private readonly http = inject(HttpClient);
 
   /**
-   * Envía el audio a la función serverless (/api/analyze), la cual:
-   * 1. Lee "Supervisores" desde Google Sheets usando la Cuenta de Servicio.
-   * 2. Pasa el listado completo de tiendas + audio a Gemini API.
-   * 3. Interpreta el JSON, cruza supervisor y guarda la fila en "Registro".
+   * Envía el audio a `/api/analyze` para que el servidor lea `Supervisores`,
+   * consulte Gemini API con esquema JSON estricto y guarde la fila en `Registro`.
    */
   async analyzeAudio(audio: AudioInputData): Promise<ServerAnalyzeResponse> {
     if (audio.sizeBytes > MAX_INLINE_AUDIO_BYTES) {

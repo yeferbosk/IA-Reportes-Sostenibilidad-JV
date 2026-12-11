@@ -31,6 +31,10 @@ interface RegistroApiResponse {
   reports: SustainabilityReport[];
 }
 
+/**
+ * Servicio puente entre Angular y las funciones serverless de Google Sheets
+ * (`/api/supervisores` y `/api/registro`), autenticadas mediante Cuenta de Servicio.
+ */
 @Injectable({ providedIn: 'root' })
 export class SheetsService {
   private readonly http = inject(HttpClient);
@@ -52,9 +56,7 @@ export class SheetsService {
     this.restoreCache();
   }
 
-  /**
-   * Lee la pestaña "Supervisores" mediante la función /api/supervisores (Cuenta de Servicio).
-   */
+  /** Sincroniza el directorio `TIENDA -> SUPERVISOR` desde la pestaña `Supervisores`. */
   async syncDirectory(): Promise<StoreSupervisorEntry[]> {
     this._loading.set(true);
     this._error.set(null);
@@ -82,9 +84,7 @@ export class SheetsService {
     }
   }
 
-  /**
-   * Lee la pestaña "Registro" mediante /api/registro (Cuenta de Servicio).
-   */
+  /** Obtiene todos los reportes almacenados en la pestaña `Registro`. */
   async fetchRegistroReports(): Promise<SustainabilityReport[]> {
     try {
       const response = await firstValueFrom(
@@ -96,9 +96,7 @@ export class SheetsService {
     }
   }
 
-  /**
-   * Guarda un reporte en la pestaña "Registro" mediante POST /api/registro.
-   */
+  /** Inserta una nueva fila en `Registro` (usado para reintentar envíos pendientes). */
   async appendRegistroReport(report: SustainabilityReport): Promise<void> {
     try {
       await firstValueFrom(this.http.post('/api/registro', report));
@@ -107,6 +105,7 @@ export class SheetsService {
     }
   }
 
+  /** Carga un directorio CSV en memoria; utilizado en pruebas unitarias y simulación local. */
   importLocalCsv(csvText: string, fileName: string): StoreSupervisorEntry[] {
     const entries = mapRowsToStoreSupervisors(parseCsvMatrix(csvText));
     this._entries.set(entries);
@@ -114,6 +113,7 @@ export class SheetsService {
     return entries;
   }
 
+  /** Resuelve el supervisor correspondiente a una tienda dentro del directorio cargado. */
   lookupSupervisor(mentionedStore: string): SupervisorLookupResult {
     const hasConfiguredOrCached =
       this.configService.hasSheetsConfig() || this._entries().length > 0;

@@ -3,6 +3,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../environments/environment';
 
+/** Estado público de salud devuelto por `/api/health` sin exponer credenciales. */
 export interface ServerHealthStatus {
   ok: boolean;
   geminiConfigured: boolean;
@@ -16,6 +17,10 @@ export interface ServerHealthStatus {
   registroSheetName: string;
 }
 
+/**
+ * Mantiene el estado reactivo (Signals) de conectividad con las funciones serverless `/api`,
+ * validando si Gemini y la Cuenta de Servicio de Google Sheets están listas en el servidor.
+ */
 @Injectable({ providedIn: 'root' })
 export class ConfigService {
   private readonly http = inject(HttpClient);
@@ -44,6 +49,7 @@ export class ConfigService {
   readonly hasSheetsConfig = computed(() => this._health().sheetsConfigured);
   readonly canWriteToSheets = computed(() => this._health().sheetsConfigured);
 
+  /** Consulta `/api/health` al iniciar la aplicación para conocer el estado de `.env` / Netlify. */
   async loadServerHealth(): Promise<ServerHealthStatus | null> {
     try {
       const status = await firstValueFrom(

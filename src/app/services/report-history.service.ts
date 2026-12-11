@@ -12,6 +12,10 @@ import { SheetsService } from './sheets.service';
 
 const REPORTS_STORAGE_KEY = 'jv_sost_reports_v6';
 
+/**
+ * Gestiona el historial reactivo de reportes (`Registro`), su sincronización bidireccional
+ * con Google Sheets, la cola de reintentos offline y la exportación a CSV/JSON.
+ */
 @Injectable({ providedIn: 'root' })
 export class ReportHistoryService {
   private readonly sheetsService = inject(SheetsService);
@@ -50,6 +54,7 @@ export class ReportHistoryService {
     return report;
   }
 
+  /** Crea una ficha local (usada en pruebas y demos) e intenta persistirla en `Registro`. */
   async createAndPersistReport(params: {
     analysis: GeminiAudioAnalysisPayload;
     audioFileName: string;
@@ -261,6 +266,7 @@ export class ReportHistoryService {
     }
   }
 
+  /** Descarga el historial completo como CSV compatible con Excel (UTF-8 con BOM). */
   exportAsCsv(): void {
     const headers = [
       'ID',
