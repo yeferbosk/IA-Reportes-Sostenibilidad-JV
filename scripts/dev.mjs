@@ -18,6 +18,7 @@ const ngProc = spawn(
   },
 );
 
+/** Cierra limpiamente ambos subprocesos (`local-functions-server` y `ng serve`) al terminar. */
 function shutdown(code = 0) {
   if (!fnProc.killed) fnProc.kill();
   if (!ngProc.killed) ngProc.kill();

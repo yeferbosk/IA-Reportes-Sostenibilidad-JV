@@ -10,6 +10,7 @@ import { jsonResponse } from '../netlify/functions/lib/sustainability-core.mjs';
 import registroHandler from '../netlify/functions/registro.mjs';
 import supervisoresHandler from '../netlify/functions/supervisores.mjs';
 
+/** Mapa de rutas locales que replica las redirecciones `/api/*` de `netlify.toml`. */
 const ROUTES = new Map([
   ['/api/health', healthHandler],
   ['/api/supervisores', supervisoresHandler],
@@ -17,6 +18,7 @@ const ROUTES = new Map([
   ['/api/analyze', analyzeHandler],
 ]);
 
+/** Acumula el cuerpo binario de una petición `IncomingMessage` de Node.js en un `Buffer`. */
 function readBodyBuffer(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];

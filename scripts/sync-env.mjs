@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Script prebuild/prestart que extrae únicamente metadatos públicos
+ * no sensibles desde `.env` o variables de Netlify para generar
+ * `src/environments/environment.generated.ts`. Las llaves secretas nunca llegan al cliente.
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadServerEnv } from '../netlify/functions/lib/env-loader.mjs';
