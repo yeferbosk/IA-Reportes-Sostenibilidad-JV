@@ -1,0 +1,257 @@
+<div class="mobile-stage">
+  <!-- Tarjeta central enfocada en el botón grande de audio (diseño mobile-first) -->
+  <section
+    class="jv-card hero-recorder"
+    [class.drag-active]="dragActive()"
+    (dragover)="onDragOver($event)"
+    (dragleave)="onDragLeave($event)"
+    (drop)="onDrop($event)"
+  >
+    <div class="hero-status-row">
+      <span class="badge badge-neutral">
+        {{ sheetsService.entries().length }} tiendas listas
+      </span>
+      @if (configService.canWriteToSheets()) {
+        <span class="badge badge-green">Cuenta de Servicio activa</span>
+      } @else if (configService.healthLoaded() && !configService.apiReachable()) {
+        <span class="badge badge-amber">Inicia con npm start para activar /api</span>
+      } @else {
+        <span class="badge badge-amber">Pendiente credencial en Netlify / .env</span>
+      }
+    </div>
+
+    <!-- Botón grande circular de audio en la mitad -->
+    <div class="center-mic-zone">
+      <div class="mic-ring-outer" [class.recording-pulse]="isRecording()">
+        <button
+          type="button"
+          class="big-mic-btn"
+          [class.is-recording]="isRecording()"
+          [class.is-busy]="isBusy()"
+          [disabled]="isBusy()"
+          (click)="onBigRecordButtonClick()"
+          [attr.aria-label]="isRecording() ? 'Detener grabación de audio' : 'Iniciar grabación de audio'"
+        >
+          @if (isBusy()) {
+            <span class="big-spinner"></span>
+            <span class="mic-btn-sub">Procesando...</span>
+          } @else if (isRecording()) {
+            <span class="stop-square" aria-hidden="true"></span>
+            <span class="mono mic-timer">{{ formatDuration(recordingSeconds()) }}</span>
+            <span class="mic-btn-sub">Toca para detener</span>
+          } @else {
+            <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+              <line x1="12" y1="19" x2="12" y2="23" />
+              <line x1="8" y1="23" x2="16" y2="23" />
+            </svg>
+            <span class="mic-btn-label">Grabar Audio</span>
+          }
+        </button>
+      </div>
+
+      <p class="mic-helper">
+        @if (isRecording()) {
+          Escuchando... Menciona la tienda y el reporte de sostenibilidad.
+        } @else if (isBusy()) {
+          Consultando Supervisores, analizando audio con Gemini y guardando en Registro...
+        } @else {
+          Toca el botón rojo para grabar tu reporte de sostenibilidad
+        }
+      </p>
+    </div>
+
+    <!-- Botón justo abajo para subir un archivo de audio -->
+    <div class="upload-below">
+      <label class="btn btn-secondary btn-lg upload-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="17 8 12 3 7 8" />
+          <line x1="12" y1="3" x2="12" y2="15" />
+        </svg>
+        Subir un audio desde el dispositivo
+        <input
+          type="file"
+          accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm,.opus,.3gp"
+          (change)="onFileSelected($event)"
+          hidden
+        />
+      </label>
+
+      <label class="auto-send-toggle">
+        <input
+          type="checkbox"
+          [checked]="autoSubmitOnStop()"
+          (change)="autoSubmitOnStop.set($any($event.target).checked)"
+        />
+        <span>Analizar y guardar en Sheets automáticamente al detener grabación</span>
+      </label>
+    </div>
+
+    <!-- Vista previa cuando hay audio cargado o grabado pendiente de enviar -->
+    @if (audioInput(); as audio) {
+      <div class="audio-ready-box">
+        <div class="audio-ready-top">
+          <div class="audio-ready-info">
+            <strong class="audio-name">{{ audio.fileName }}</strong>
+            <span class="mono audio-sub">
+              {{ formatBytes(audio.sizeBytes) }} · {{ formatDuration(audio.durationSeconds) }}
+            </span>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="clearAudio()" [disabled]="isBusy()">
+            Quitar
+          </button>
+        </div>
+
+        <audio
+          class="audio-player"
+          [src]="audio.objectUrl"
+          controls
+          (loadedmetadata)="onAudioMetadataLoaded($event)"
+        ></audio>
+
+        <button
+          type="button"
+          class="btn btn-primary btn-lg send-btn"
+          [disabled]="isBusy() || isRecording()"
+          (click)="analyzeCurrentAudio()"
+        >
+          @if (isBusy()) {
+            <span class="spinner"></span>
+            Procesando...
+          } @else {
+            Analizar con Gemini y Guardar en Sheets
+          }
+        </button>
+      </div>
+    }
+
+    @if (configService.healthLoaded() && !configService.apiReachable()) {
+      <div class="alert alert-warning">
+        <span>No se detectaron las funciones <span class="mono">/api</span>. Ejecuta <strong>npm start</strong> para activar Gemini y la Cuenta de Servicio.</span>
+      </div>
+    } @else if (configService.healthLoaded() && !configService.hasGeminiKey()) {
+      <div class="alert alert-warning">
+        <span>Falta configurar <strong>GEMINI_API_KEY</strong> en <span class="mono">.env</span> o en las variables de Netlify.</span>
+      </div>
+    }
+
+    @if (errorMessage(); as err) {
+      <div class="alert alert-error">{{ err }}</div>
+    }
+
+    @if (warningMessage(); as warn) {
+      <div class="alert alert-warning">{{ warn }}</div>
+    }
+
+    <div class="demo-bar">
+      <span class="demo-caption">Prueba rápida sin consumir API:</span>
+      <div class="demo-actions">
+        <button type="button" class="btn btn-ghost btn-sm" (click)="runDemo(true)">
+          Demo con tienda
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="runDemo(false)">
+          Demo sin tienda
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Resultado del último reporte analizado -->
+  @if (currentReport(); as report) {
+    <section class="jv-card result-sheet">
+      <div class="jv-card-header">
+        <div>
+          <div class="result-badges">
+            @if (report.sheetsSyncStatus === 'synced') {
+              <span class="badge badge-green">Guardado en Google Sheets · Registro</span>
+            } @else if (report.isDemo) {
+              <span class="badge badge-amber">Simulación Demo</span>
+            } @else {
+              <span class="badge badge-amber">Pendiente guardar en Sheets</span>
+            }
+            <span class="badge badge-neutral">{{ report.categoriaSostenibilidad }}</span>
+          </div>
+          <h2 class="result-title">Ficha de Análisis Sostenibilidad</h2>
+        </div>
+
+        <div class="result-header-actions">
+          @if (report.sheetsSyncStatus !== 'synced' && !report.isDemo) {
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              (click)="retryPersistReport(report.id)"
+            >
+              Guardar en Sheets
+            </button>
+          }
+          <button type="button" class="btn btn-secondary btn-sm" (click)="copyJson(report)">
+            {{ copiedField() === 'json' ? '¡JSON copiado!' : 'Copiar JSON' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="jv-card-body result-body">
+        <div class="kv-grid">
+          <div class="kv-box">
+            <span class="field-caption">ID</span>
+            <strong class="mono red-text">{{ report.id }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">FECHA (AAAA/MM/DD:HH:MM:SS)</span>
+            <strong class="mono">{{ report.fecha }}</strong>
+          </div>
+          <div class="kv-box kv-highlight">
+            <span class="field-caption">TIENDA</span>
+            <strong>{{ report.tienda }}</strong>
+          </div>
+          <div class="kv-box kv-highlight">
+            <div class="sup-head">
+              <span class="field-caption">SUPERVISOR TIENDA</span>
+              @if (report.supervisorMatchStatus === 'matched') {
+                <span class="badge badge-green">Supervisores ✓</span>
+              }
+            </div>
+            <strong>{{ report.supervisorTienda }}</strong>
+            @if (
+              report.supervisorMatchStatus === 'sheet-not-configured' ||
+              report.supervisorMatchStatus === 'not-found-in-sheet'
+            ) {
+              <button type="button" class="link-recalc" (click)="recalculateCurrentSupervisor()">
+                Rebuscar en Supervisores
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="block">
+          <h3>Resumen de la transcripción</h3>
+          <p class="summary-p">{{ report.resumen }}</p>
+        </div>
+
+        <div class="block">
+          <h3>Siguientes pasos</h3>
+          <ol class="jv-steps-list">
+            @for (step of report.siguientesPasos; track $index) {
+              <li>
+                <span class="jv-step-index">{{ $index + 1 }}</span>
+                <span>{{ step }}</span>
+              </li>
+            }
+          </ol>
+        </div>
+
+        <div class="block">
+          <div class="trans-head">
+            <h3>Transcripción</h3>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="copyTranscription(report)">
+              {{ copiedField() === 'transcription' ? '¡Copiada!' : 'Copiar' }}
+            </button>
+          </div>
+          <blockquote class="jv-transcription-box">{{ report.transcripcion }}</blockquote>
+        </div>
+      </div>
+    </section>
+  }
+</div>
