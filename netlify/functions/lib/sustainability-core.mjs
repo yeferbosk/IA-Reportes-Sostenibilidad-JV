@@ -1,7 +1,14 @@
+/**
+ * @fileoverview Núcleo compartido por las Netlify Functions (`/api/analyze`, `/api/registro`,
+ * `/api/supervisores`). Centraliza normalización, emparejamiento difuso Tienda -> Supervisor,
+ * lectura/escritura autenticada con Google Sheets v4 y llamadas estructuradas a Gemini API.
+ */
 import { tokenManager } from './google-auth.mjs';
 
+/** Valor estándar cuando la grabación no menciona ninguna tienda Juan Valdez®. */
 const NO_STORE_SENTINEL = 'Sin tienda mencionada';
 
+/** Prefijos y términos genéricos excluidos durante la comparación difusa de tiendas. */
 const STORE_NOISE_WORDS = new Set([
   'tienda',
   'tiendas',
@@ -27,10 +34,12 @@ const STORE_NOISE_WORDS = new Set([
   'en',
 ]);
 
+/** Rellena números < 10 con cero inicial (2 dígitos) para fechas e IDs. */
 function pad2(value) {
   return String(value).padStart(2, '0');
 }
 
+/** Construye una respuesta HTTP `Response` estándar en formato JSON UTF-8. */
 export function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {
     status,
@@ -60,6 +69,10 @@ export function generateReportId(date, existingReports = []) {
   return `${prefix}${String(maxSequence + 1).padStart(3, '0')}`;
 }
 
+/**
+ * Normaliza el nombre de tienda devuelto por Gemini, homologando variaciones vacías o
+ * erratas (ej. "sin tineda mencionada") hacia el valor canónico `Sin tienda mencionada`.
+ */
 export function normalizeMentionedStore(rawStore) {
   const trimmed = (rawStore ?? '').trim();
   if (!trimmed) return NO_STORE_SENTINEL;
@@ -97,10 +110,12 @@ export function normalizeMentionedStore(rawStore) {
   return trimmed;
 }
 
+/** Indica si una cadena representa ausencia de tienda mencionada. */
 export function isNoStoreMentioned(storeName) {
   return normalizeMentionedStore(storeName) === NO_STORE_SENTINEL;
 }
 
+/** Normaliza encabezados de Google Sheets eliminando acentos y espacios duplicados. */
 function normalizeHeader(value) {
   return String(value ?? '')
     .toLowerCase()
@@ -110,6 +125,7 @@ function normalizeHeader(value) {
     .trim();
 }
 
+/** Prepara un nombre de tienda para comparación difusa (opcionalmente filtrando ruido operativo). */
 export function normalizeStoreText(value, stripNoise = true) {
   const base = String(value ?? '')
     .toLowerCase()
@@ -129,6 +145,7 @@ export function normalizeStoreText(value, stripNoise = true) {
   return filtered.length > 0 ? filtered.join(' ') : base;
 }
 
+/** Calcula la distancia de edición de Levenshtein entre dos cadenas normalizadas. */
 function levenshteinDistance(a, b) {
   const m = a.length;
   const n = b.length;
@@ -151,6 +168,7 @@ function levenshteinDistance(a, b) {
   return prev[n];
 }
 
+/** Calcula similitud [0..1] combinando igualdad, inclusión de subcadenas, Jaccard y Levenshtein. */
 function computeStoreSimilarity(queryNorm, candidateNorm) {
   if (!queryNorm || !candidateNorm) return 0;
   if (queryNorm === candidateNorm) return 1;
@@ -180,6 +198,7 @@ function computeStoreSimilarity(queryNorm, candidateNorm) {
   return Math.max(jaccard * 0.92, editRatio);
 }
 
+/** Resuelve el supervisor correspondiente a una tienda dentro de la pestaña `Supervisores`. */
 export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsConfigured) {
   if (isNoStoreMentioned(mentionedStore)) {
     return {
@@ -242,6 +261,7 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
   };
 }
 
+/** Convierte la matriz de valores de `Supervisores` en entradas limpias y deduplicadas. */
 export function mapRowsToStoreSupervisors(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
 
@@ -290,6 +310,7 @@ export function mapRowsToStoreSupervisors(rows) {
   return entries;
 }
 
+/** Divide la columna `SIGUIENTES PASOS` en elementos individuales ordenados. */
 function splitSiguientesPasosText(raw) {
   const clean = String(raw ?? '').trim();
   if (!clean) return [];
@@ -305,6 +326,7 @@ function splitSiguientesPasosText(raw) {
     .filter(Boolean);
 }
 
+/** Transforma las filas de `Registro` de Google Sheets en objetos `SustainabilityReport` (orden reciente primero). */
 export function mapRowsToRegistroReports(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
 
@@ -372,6 +394,7 @@ export function mapRowsToRegistroReports(rows) {
   return reports.reverse();
 }
 
+/** Normaliza alias de tipos MIME comunes (m4a/wav/ogg) a los aceptados por Gemini Audio API. */
 export function sanitizeAudioMimeType(mimeType, fileName) {
   const base = String(mimeType || '').split(';')[0].trim().toLowerCase();
   if (base === 'audio/x-m4a' || base === 'audio/m4a') return 'audio/mp4';

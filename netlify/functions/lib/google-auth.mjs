@@ -1,8 +1,13 @@
+/**
+ * @fileoverview Generador de aserciones JWT RS256 para autenticar Google Sheets API v4
+ * usando únicamente módulos nativos de Node.js (`node:crypto`), compatible con Netlify Functions.
+ */
 import crypto from 'node:crypto';
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
+/** Codifica texto o Buffer en Base64URL sin relleno (`=`), requerido por el estándar JWT. */
 function toBase64Url(input) {
   return Buffer.from(input)
     .toString('base64')
@@ -78,4 +83,5 @@ export class ServiceAccountTokenManager {
   }
 }
 
+/** Instancia singleton compartida en memoria caliente por invocación serverless. */
 export const tokenManager = new ServiceAccountTokenManager();

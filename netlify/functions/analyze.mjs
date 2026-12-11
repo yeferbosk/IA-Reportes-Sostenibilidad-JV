@@ -36,6 +36,7 @@ export default async (req) => {
     let existingReports = [];
     let sheetsWarning = null;
 
+    // 1. Leer catálogo vivo de tiendas y supervisores antes de invocar a Gemini.
     try {
       const supRows = await readSheetValues(env, `${env.supervisorsSheetName}!A:B`);
       directory = mapRowsToStoreSupervisors(supRows);
@@ -43,8 +44,10 @@ export default async (req) => {
       sheetsWarning = err instanceof Error ? err.message : 'Error leyendo Supervisores.';
     }
 
+    // 2. Analizar el audio con Gemini 2.5 Flash usando el catálogo para normalizar la tienda.
     const analysis = await callGeminiAudio(env, body, directory);
 
+    // 3. Consultar registros previos para asignar un consecutivo diario JV-SOST-AAAAMMDD-NNN sin colisiones.
     try {
       const regRows = await readSheetValues(env, `${env.registroSheetName}!A:G`);
       existingReports = mapRowsToRegistroReports(regRows);

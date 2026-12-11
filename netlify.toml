@@ -1,16 +1,24 @@
+# ==============================================================================
+# Configuración de compilación, funciones serverless y enrutamiento SPA en Netlify
+# ==============================================================================
+
 [build]
+  # Sincroniza variables públicas de Angular (.env -> environment.generated.ts) y compila prod
   command = "npm run build"
   publish = "dist/juan-valdez-sostenibilidad/browser"
   functions = "netlify/functions"
 
 [functions]
+  # Empaquetado ligero de las funciones Node.js (sin dependencias externas pesadas)
   node_bundler = "esbuild"
 
+# Proxy transparente para exponer netlify/functions/* bajo la ruta limpia /api/*
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
 
+# Fallback SPA para servir index.html en cualquier ruta del cliente Angular
 [[redirects]]
   from = "/*"
   to = "/index.html"
