@@ -74,10 +74,8 @@ export function loadServerEnv(rootDir = process.cwd()) {
     port: Number.parseInt(getVar('PORT', '3001'), 10) || 3001,
     geminiApiKey: getVar('GEMINI_API_KEY'),
     geminiModel: getVar('GEMINI_MODEL', 'gemini-2.5-flash'),
-    googleSheetsId: getVar(
-      'GOOGLE_SHEETS_ID',
-      '1eOIR8vvEu6YZegCdzRTxxAUEt95-GPidWNFIXMVg630',
-    ),
+    // El ID del Sheet debe provenir exclusivamente de .env o Environment Variables en Netlify.
+    googleSheetsId: getVar('GOOGLE_SHEETS_ID'),
     supervisorsSheetName: getVar('GOOGLE_SHEETS_SUPERVISORS_TAB', 'Supervisores'),
     registroSheetName: getVar('GOOGLE_SHEETS_REGISTRO_TAB', 'Registro'),
     serviceAccountEmail: clientEmail,

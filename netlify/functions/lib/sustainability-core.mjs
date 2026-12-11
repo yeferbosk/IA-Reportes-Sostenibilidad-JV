@@ -418,6 +418,11 @@ export function sanitizeAudioMimeType(mimeType, fileName) {
 
 /** Lee un rango de Google Sheets API v4 autenticando mediante Cuenta de Servicio. */
 export async function readSheetValues(env, range) {
+  if (!env.googleSheetsId) {
+    throw new Error(
+      'Falta GOOGLE_SHEETS_ID en el archivo .env o en variables de entorno de Netlify.',
+    );
+  }
   const token = await tokenManager.getAccessToken(
     env.serviceAccountEmail,
     env.serviceAccountPrivateKey,
@@ -441,6 +446,11 @@ export async function readSheetValues(env, range) {
 
 /** Inserta una nueva fila en la pestaña `Registro` respetando el orden exacto de sus 7 columnas. */
 export async function appendRegistroRow(env, report) {
+  if (!env.googleSheetsId) {
+    throw new Error(
+      'Falta GOOGLE_SHEETS_ID en el archivo .env o en variables de entorno de Netlify.',
+    );
+  }
   const token = await tokenManager.getAccessToken(
     env.serviceAccountEmail,
     env.serviceAccountPrivateKey,
