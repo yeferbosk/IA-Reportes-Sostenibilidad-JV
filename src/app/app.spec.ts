@@ -1,3 +1,6 @@
+/**
+ * @fileoverview Pruebas unitarias de montaje e identidad visual del componente raíz `App`.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
@@ -10,6 +13,7 @@ describe('App', () => {
     }).compileComponents();
   });
 
+  // Verifica la instanciación básica del componente standalone raíz.
   it('should create the app', () => {
     const fixture = TestBed.createComponent(App);
     const app = fixture.componentInstance;

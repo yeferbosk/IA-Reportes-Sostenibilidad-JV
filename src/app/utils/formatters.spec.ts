@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Suite de pruebas unitarias para `formatters.ts`:
+ * formato de fecha Procafecol, generación secuencial de IDs y normalización de tienda vacía.
+ */
 import {
   formatFechaProcafecol,
   generateReportId,

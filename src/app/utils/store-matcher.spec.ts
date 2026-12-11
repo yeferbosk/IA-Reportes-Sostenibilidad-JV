@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Suite de pruebas para `store-matcher.ts`:
+ * lectura de `Supervisores`, emparejamiento difuso Tienda -> Supervisor, mapeo de `Registro`
+ * (tolerando la columna `TRANCRIPCION`) y extracción de Spreadsheet ID desde URLs.
+ */
 import {
   extractSpreadsheetId,
   lookupSupervisorInDirectory,

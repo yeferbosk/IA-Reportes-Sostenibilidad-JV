@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Suite de pruebas de integración ligera para `ReportHistoryService`:
+ * valida la creación de reportes demo con formato `AAAA/MM/DD:HH:MM:SS`, cruce contra
+ * `Supervisores` y manejo del caso canónico `Sin tienda mencionada`.
+ */
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ReportHistoryService } from './report-history.service';
