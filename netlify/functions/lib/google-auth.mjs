@@ -7,6 +7,37 @@ import crypto from 'node:crypto';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
+/**
+ * Normaliza una llave privada PEM PKCS#8 proveniente de `.env` o Netlify UI:
+ * elimina comillas envolventes (`"..."` / `\"...\"`), convierte secuencias literales
+ * `\n` / `\\n` en saltos reales y reconstruye líneas Base64 de 64 caracteres para OpenSSL 3.
+ */
+export function normalizePemPrivateKey(rawKey) {
+  if (typeof rawKey !== 'string') return '';
+  let text = rawKey.trim();
+
+  while (
+    text.length >= 2 &&
+    ((text.startsWith('"') && text.endsWith('"')) ||
+      (text.startsWith("'") && text.endsWith("'")) ||
+      (text.startsWith('`') && text.endsWith('`')))
+  ) {
+    text = text.slice(1, -1).trim();
+  }
+
+  text = text.replace(/\\+r?n/g, '\n').replace(/\r\n?/g, '\n').trim();
+
+  const pemMatch = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----/);
+  if (pemMatch) {
+    const label = pemMatch[1].trim();
+    const base64Body = pemMatch[2].replace(/\s+/g, '');
+    const wrappedBody = (base64Body.match(/.{1,64}/g) || []).join('\n');
+    return `-----BEGIN ${label}-----\n${wrappedBody}\n-----END ${label}-----\n`;
+  }
+
+  return text;
+}
+
 /** Codifica texto o Buffer en Base64URL sin relleno (`=`), requerido por el estándar JWT. */
 function toBase64Url(input) {
   return Buffer.from(input)
@@ -28,9 +59,16 @@ export class ServiceAccountTokenManager {
    * Retorna un `access_token` vigente reutilizando el token en caché hasta 60s antes de expirar.
    */
   async getAccessToken(clientEmail, privateKey) {
-    if (!clientEmail || !privateKey) {
+    const normalizedKey = normalizePemPrivateKey(privateKey);
+    if (!clientEmail || !normalizedKey) {
       throw new Error(
-        'Falta la llave privada de la Cuenta de Servicio (archivo JSON en la raíz o GOOGLE_PRIVATE_KEY en variables de entorno).',
+        'Falta la llave privada de la Cuenta de Servicio (GOOGLE_PRIVATE_KEY en .env o Netlify).',
+      );
+    }
+
+    if (!normalizedKey.includes('-----BEGIN ') || !normalizedKey.includes('-----END ')) {
+      throw new Error(
+        'GOOGLE_PRIVATE_KEY no tiene formato PEM válido (-----BEGIN PRIVATE KEY----- ... -----END PRIVATE KEY-----). Revisa el valor pegado en Netlify.',
       );
     }
 
@@ -52,11 +90,18 @@ export class ServiceAccountTokenManager {
     );
 
     const unsignedJwt = `${header}.${claimSet}`;
-    const signer = crypto.createSign('RSA-SHA256');
-    signer.update(unsignedJwt);
-    signer.end();
-
-    const signature = toBase64Url(signer.sign(privateKey));
+    let signature;
+    try {
+      const signer = crypto.createSign('RSA-SHA256');
+      signer.update(unsignedJwt);
+      signer.end();
+      signature = toBase64Url(signer.sign(normalizedKey));
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `No se pudo decodificar GOOGLE_PRIVATE_KEY (${detail}). Pega la propiedad "private_key" completa del JSON de Google Cloud en Netlify sin recortar encabezados ni caracteres.`,
+      );
+    }
     const assertion = `${unsignedJwt}.${signature}`;
 
     const body = new URLSearchParams({
