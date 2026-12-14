@@ -34,9 +34,52 @@ const STORE_NOISE_WORDS = new Set([
   'en',
 ]);
 
+/** Zona horaria institucional por defecto (Colombia, UTC-5) frente a contenedores Netlify en UTC. */
+const DEFAULT_TIME_ZONE = 'America/Bogota';
+
 /** Rellena números < 10 con cero inicial (2 dígitos) para fechas e IDs. */
 function pad2(value) {
   return String(value).padStart(2, '0');
+}
+
+/**
+ * Extrae año, mes, día, hora, minuto y segundo en la zona horaria indicada
+ * (usando `America/Bogota` por defecto para evitar desfases UTC en AWS Lambda / Netlify).
+ */
+function getZonedDateParts(date = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  let validTimeZone = DEFAULT_TIME_ZONE;
+  if (typeof timeZone === 'string' && timeZone.trim()) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: timeZone.trim() });
+      validTimeZone = timeZone.trim();
+    } catch {
+      validTimeZone = DEFAULT_TIME_ZONE;
+    }
+  }
+
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: validTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  const map = Object.fromEntries(
+    formatter.formatToParts(date).map((part) => [part.type, part.value]),
+  );
+
+  return {
+    year: map.year || String(date.getFullYear()),
+    month: map.month || pad2(date.getMonth() + 1),
+    day: map.day || pad2(date.getDate()),
+    hour: map.hour || pad2(date.getHours()),
+    minute: map.minute || pad2(date.getMinutes()),
+    second: map.second || pad2(date.getSeconds()),
+  };
 }
 
 /** Construye una respuesta HTTP `Response` estándar en formato JSON UTF-8. */
@@ -47,14 +90,16 @@ export function jsonResponse(status, body) {
   });
 }
 
-/** Formatea una fecha en hora local estricta `AAAA/MM/DD:HH:MM:SS`. */
-export function formatFechaProcafecol(date = new Date()) {
-  return `${date.getFullYear()}/${pad2(date.getMonth() + 1)}/${pad2(date.getDate())}:${pad2(date.getHours())}:${pad2(date.getMinutes())}:${pad2(date.getSeconds())}`;
+/** Formatea una fecha estrictamente como `AAAA/MM/DD:HH:MM:SS` en hora local (Colombia por defecto). */
+export function formatFechaProcafecol(date = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  const parts = getZonedDateParts(date, timeZone);
+  return `${parts.year}/${parts.month}/${parts.day}:${parts.hour}:${parts.minute}:${parts.second}`;
 }
 
-/** Genera un ID único secuencial diario (`JV-SOST-AAAAMMDD-NNN`) sin colisionar con `Registro`. */
-export function generateReportId(date, existingReports = []) {
-  const datePart = `${date.getFullYear()}${pad2(date.getMonth() + 1)}${pad2(date.getDate())}`;
+/** Genera un ID único secuencial diario (`JV-SOST-AAAAMMDD-NNN`) alineado a la fecha local. */
+export function generateReportId(date, existingReports = [], timeZone = DEFAULT_TIME_ZONE) {
+  const parts = getZonedDateParts(date, timeZone);
+  const datePart = `${parts.year}${parts.month}${parts.day}`;
   const prefix = `JV-SOST-${datePart}-`;
 
   let maxSequence = 0;
@@ -232,6 +277,10 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
         status: 'matched',
         matchedSheetStoreName: entry.tienda,
         matchConfidence: 1,
+        ciudad: entry.ciudad || undefined,
+        correo: entry.correo || undefined,
+        gerente: entry.gerente || undefined,
+        operador: entry.operador || undefined,
       };
     }
 
@@ -252,6 +301,10 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
       status: 'matched',
       matchedSheetStoreName: bestEntry.tienda,
       matchConfidence: Number(bestScore.toFixed(2)),
+      ciudad: bestEntry.ciudad || undefined,
+      correo: bestEntry.correo || undefined,
+      gerente: bestEntry.gerente || undefined,
+      operador: bestEntry.operador || undefined,
     };
   }
 
@@ -261,29 +314,36 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
   };
 }
 
-/** Convierte la matriz de valores de `Supervisores` en entradas limpias y deduplicadas. */
+/** Convierte la matriz de valores de `Supervisores` (`A:F`) en entradas limpias y deduplicadas. */
 export function mapRowsToStoreSupervisors(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
 
   const firstRow = rows[0].map(normalizeHeader);
-  const detectedTiendaIdx = firstRow.findIndex(
-    (h) => h === 'tienda' || h.includes('tienda') || h === 'sede' || h === 'punto' || h === 'store',
-  );
-  const detectedSupervisorIdx = firstRow.findIndex(
-    (h) =>
-      h === 'supervisor' ||
-      h.includes('supervisor') ||
-      h.includes('responsable') ||
-      h.includes('lider'),
-  );
+  const findOptHeader = (candidates) =>
+    firstRow.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+
+  const detectedTiendaIdx = findOptHeader(['tienda', 'sede', 'punto', 'store']);
+  const detectedSupervisorIdx = findOptHeader(['supervisor', 'responsable', 'lider']);
+  const detectedCiudadIdx = findOptHeader(['ciudad', 'city', 'municipio']);
+  const detectedCorreoIdx = findOptHeader(['correo', 'email', 'mail']);
+  const detectedGerenteIdx = findOptHeader(['gerente', 'manager', 'jefe']);
+  const detectedOperadorIdx = findOptHeader(['operador', 'operator', 'franquicia']);
 
   let tiendaCol = 0;
   let supervisorCol = 1;
+  let ciudadCol = 2;
+  let correoCol = 3;
+  let gerenteCol = 4;
+  let operadorCol = 5;
   let startIndex = 0;
 
   if (detectedTiendaIdx !== -1 || detectedSupervisorIdx !== -1) {
     tiendaCol = detectedTiendaIdx !== -1 ? detectedTiendaIdx : 0;
     supervisorCol = detectedSupervisorIdx !== -1 ? detectedSupervisorIdx : tiendaCol === 0 ? 1 : 0;
+    ciudadCol = detectedCiudadIdx !== -1 ? detectedCiudadIdx : 2;
+    correoCol = detectedCorreoIdx !== -1 ? detectedCorreoIdx : 3;
+    gerenteCol = detectedGerenteIdx !== -1 ? detectedGerenteIdx : 4;
+    operadorCol = detectedOperadorIdx !== -1 ? detectedOperadorIdx : 5;
     startIndex = 1;
   }
 
@@ -294,6 +354,10 @@ export function mapRowsToStoreSupervisors(rows) {
     const row = rows[i] || [];
     const tienda = String(row[tiendaCol] ?? '').trim();
     const supervisor = String(row[supervisorCol] ?? '').trim();
+    const ciudad = String(row[ciudadCol] ?? '').trim();
+    const correo = String(row[correoCol] ?? '').trim();
+    const gerente = String(row[gerenteCol] ?? '').trim();
+    const operador = String(row[operadorCol] ?? '').trim();
     if (!tienda) continue;
 
     const dedupeKey = tienda.toLowerCase();
@@ -303,6 +367,10 @@ export function mapRowsToStoreSupervisors(rows) {
     entries.push({
       tienda,
       supervisor: supervisor || 'Sin supervisor registrado',
+      ciudad,
+      correo,
+      gerente,
+      operador,
       normalizedTienda: normalizeStoreText(tienda, true),
     });
   }
@@ -348,6 +416,10 @@ export function mapRowsToRegistroReports(rows) {
   const pasosCol = findCol(['siguientes', 'pasos'], 4);
   const tiendaCol = findCol(['tienda'], 5);
   const supCol = findCol(['supervisor'], 6);
+  const ciudadCol = findCol(['ciudad', 'city'], 7);
+  const correoCol = findCol(['correo', 'email', 'mail'], 8);
+  const gerenteCol = findCol(['gerente', 'manager'], 9);
+  const operadorCol = findCol(['operador', 'operator'], 10);
 
   const startIndex = hasHeader ? 1 : 0;
   const reports = [];
@@ -361,6 +433,10 @@ export function mapRowsToRegistroReports(rows) {
     const pasosRaw = String(row[pasosCol] ?? '').trim();
     const tiendaRaw = String(row[tiendaCol] ?? '').trim();
     const supervisorRaw = String(row[supCol] ?? '').trim();
+    const ciudad = String(row[ciudadCol] ?? '').trim() || undefined;
+    const correo = String(row[correoCol] ?? '').trim() || undefined;
+    const gerente = String(row[gerenteCol] ?? '').trim() || undefined;
+    const operador = String(row[operadorCol] ?? '').trim() || undefined;
 
     if (!id && !fecha && !transcripcion && !resumen) continue;
 
@@ -383,6 +459,10 @@ export function mapRowsToRegistroReports(rows) {
             !supervisorRaw.toLowerCase().includes('pendiente')
           ? 'matched'
           : 'not-found-in-sheet',
+      ciudad,
+      correo,
+      gerente,
+      operador,
       categoriaSostenibilidad: 'Sostenibilidad Procafecol',
       prioridad: 'Media',
       audioFileName: 'Google Sheets · Registro',
@@ -455,8 +535,8 @@ export async function readDirectoryAndRegistro(env) {
     );
   }
 
-  const supRange = `${env.supervisorsSheetName}!A:B`;
-  const regRange = `${env.registroSheetName}!A:G`;
+  const supRange = `${env.supervisorsSheetName}!A:F`;
+  const regRange = `${env.registroSheetName}!A:K`;
   const token = await tokenManager.getAccessToken(
     env.serviceAccountEmail,
     env.serviceAccountPrivateKey,
@@ -501,7 +581,7 @@ export async function readDirectoryAndRegistro(env) {
   return { directory, existingReports, sheetsWarning };
 }
 
-/** Inserta una nueva fila en la pestaña `Registro` respetando el orden exacto de sus 7 columnas. */
+/** Inserta una nueva fila en la pestaña `Registro` respetando sus 11 columnas (`A:K`). */
 export async function appendRegistroRow(env, report) {
   if (!env.googleSheetsId) {
     throw new Error(
@@ -524,9 +604,13 @@ export async function appendRegistroRow(env, report) {
     pasosJoined,
     report.tienda,
     report.supervisorTienda,
+    report.ciudad || '',
+    report.correo || '',
+    report.gerente || '',
+    report.operador || '',
   ];
 
-  const range = `${env.registroSheetName}!A:G`;
+  const range = `${env.registroSheetName}!A:K`;
   const url =
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.googleSheetsId)}` +
     `/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
@@ -561,19 +645,27 @@ export async function callGeminiAudio(env, { audioBase64, mimeType, fileName }, 
   const storeCatalogLines =
     storeDirectory.length > 0
       ? storeDirectory
-          .slice(0, 350)
-          .map((entry) => `- ${entry.tienda}`)
+          .slice(0, 800)
+          .map((entry) => {
+            const contextParts = [
+              entry.ciudad,
+              entry.operador && entry.operador.toLowerCase() !== 'propia' ? entry.operador : '',
+            ].filter(Boolean);
+            return contextParts.length > 0
+              ? `- ${entry.tienda} (${contextParts.join(' · ')})`
+              : `- ${entry.tienda}`;
+          })
           .join('\n')
       : '';
 
   const catalogInstruction = storeCatalogLines
     ? `
-CATÁLOGO OFICIAL DE TIENDAS JUAN VALDEZ (obtenido de la pestaña "${env.supervisorsSheetName}" de Google Sheets):
+CATÁLOGO OFICIAL DE TIENDAS JUAN VALDEZ (obtenido de la pestaña "${env.supervisorsSheetName}" de Google Sheets, con ciudad y operador de referencia cuando aplica):
 ${storeCatalogLines}
 
 REGLA CRÍTICA PARA IDENTIFICAR LA TIENDA ("tienda"):
-- Escucha atentamente si el hablante menciona una tienda, sede, punto de venta o ubicación de Juan Valdez (por ejemplo: dice "tienda Marriott" -> corresponde a "TJV MARRIOT"; dice "Puente Aéreo" -> "TVJ PUENTE AEREO"; dice "la 1959" -> "TVJ 1959"; dice "Floresta" -> "TVJ FLORESTA").
-- Si la tienda mencionada coincide con alguna del catálogo oficial (aunque omitan prefijos como TJV/TVJ/Tienda/Juan Valdez o tengan ligeras variaciones ortográficas/tildes), devuelve EXACTAMENTE el nombre oficial tal como aparece en el catálogo anterior.
+- Escucha atentamente si el hablante menciona una tienda, sede, centro comercial, aeropuerto, ciudad o punto de venta de Juan Valdez (por ejemplo: dice "Aeropuerto Cúcuta 2" -> "TJV AEROP CUCUTA 2"; dice "Diagonal Santander" -> "TJV DIAGONAL SANTAN"; dice "Cineco Molinos en Medellín" -> "CINECO MOLINOS MEDELLIN"; dice "Ventura" -> "TJV VENTURA").
+- Si la tienda mencionada coincide con alguna del catálogo oficial (aunque omitan prefijos como TJV/TVJ/Tienda/Juan Valdez, mencionen la ciudad o tengan ligeras variaciones ortográficas/abreviaturas), devuelve ÚNICAMENTE el código/nombre oficial exacto antes del paréntesis (ej. "TJV AEROP CUCUTA 2", sin incluir la ciudad entre paréntesis).
 - Si mencionan una tienda que NO está en el catálogo, devuelve el nombre de la tienda tal como se dijo en el audio.
 - Si NO se menciona ninguna tienda en el audio, devuelve EXACTAMENTE: "Sin tienda mencionada". Nunca inventes ni asumas una tienda.`
     : `

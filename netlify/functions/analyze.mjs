@@ -86,8 +86,9 @@ export default async (req) => {
         const analysis = await callGeminiAudio(env, body, directory);
 
         const now = new Date();
-        const id = generateReportId(now, existingReports);
-        const fecha = formatFechaProcafecol(now);
+        // Usa la zona horaria del dispositivo o America/Bogota por defecto (evita UTC+0 de Netlify).
+        const id = generateReportId(now, existingReports, body.timeZone);
+        const fecha = formatFechaProcafecol(now, body.timeZone);
         const lookup = lookupSupervisorInDirectory(
           analysis.tienda,
           directory,
@@ -108,6 +109,10 @@ export default async (req) => {
           supervisorTienda: lookup.supervisorTienda,
           supervisorMatchStatus: lookup.status,
           matchedSheetStoreName: lookup.matchedSheetStoreName,
+          ciudad: lookup.ciudad,
+          correo: lookup.correo,
+          gerente: lookup.gerente,
+          operador: lookup.operador,
           categoriaSostenibilidad: analysis.categoriaSostenibilidad,
           prioridad: analysis.prioridad,
           audioFileName: body.fileName || 'audio_tienda.mp3',
@@ -116,7 +121,7 @@ export default async (req) => {
           sheetsSyncStatus: 'pending',
         };
 
-        // 3. Persistir la nueva fila de 7 columnas en la pestaña Registro.
+        // 3. Persistir la nueva fila de 11 columnas en la pestaña Registro.
         sendEvent({
           stage: 'sheets-save',
           message: 'Guardando reporte en la pestaña Registro de Google Sheets...',
