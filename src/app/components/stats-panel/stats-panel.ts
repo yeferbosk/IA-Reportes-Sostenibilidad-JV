@@ -78,14 +78,17 @@ export class StatsPanelComponent {
 
   /** Top 6 de tiendas (o categoría `Sin tienda mencionada`) con mayor volumen de reportes. */
   protected readonly topStores = computed<BreakdownRow[]>(() => {
-    const counts = new Map<string, { count: number; supervisor: string }>();
+    const counts = new Map<string, { count: number; sublabel: string }>();
     for (const r of this.reportHistory.reports()) {
       const label = r.tienda;
       const existing = counts.get(label);
       if (existing) {
         existing.count++;
       } else {
-        counts.set(label, { count: 1, supervisor: r.supervisorTienda });
+        const sublabel = r.ciudad
+          ? `${r.ciudad} · ${r.supervisorTienda}`
+          : r.supervisorTienda;
+        counts.set(label, { count: 1, sublabel });
       }
     }
     const max = Math.max(...Array.from(counts.values()).map((v) => v.count), 1);
@@ -94,7 +97,7 @@ export class StatsPanelComponent {
       .slice(0, 6)
       .map(([label, data]) => ({
         label,
-        sublabel: data.supervisor,
+        sublabel: data.sublabel,
         count: data.count,
         percent: Math.round((data.count / max) * 100),
       }));
@@ -106,6 +109,44 @@ export class StatsPanelComponent {
     for (const r of this.reportHistory.reports()) {
       if (r.supervisorMatchStatus !== 'matched') continue;
       counts.set(r.supervisorTienda, (counts.get(r.supervisorTienda) ?? 0) + 1);
+    }
+    const max = Math.max(...Array.from(counts.values()), 1);
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([label, count]) => ({
+        label,
+        count,
+        percent: Math.round((count / max) * 100),
+      }));
+  });
+
+  /** Top 6 de ciudades con más reportes registrados. */
+  protected readonly topCities = computed<BreakdownRow[]>(() => {
+    const counts = new Map<string, number>();
+    for (const r of this.reportHistory.reports()) {
+      const city = (r.ciudad || '').trim();
+      if (!city) continue;
+      counts.set(city, (counts.get(city) ?? 0) + 1);
+    }
+    const max = Math.max(...Array.from(counts.values()), 1);
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([label, count]) => ({
+        label,
+        count,
+        percent: Math.round((count / max) * 100),
+      }));
+  });
+
+  /** Distribución de reportes por tipo de operador (Propia, Cine Colombia, etc.). */
+  protected readonly topOperators = computed<BreakdownRow[]>(() => {
+    const counts = new Map<string, number>();
+    for (const r of this.reportHistory.reports()) {
+      const operator = (r.operador || '').trim();
+      if (!operator) continue;
+      counts.set(operator, (counts.get(operator) ?? 0) + 1);
     }
     const max = Math.max(...Array.from(counts.values()), 1);
     return Array.from(counts.entries())
