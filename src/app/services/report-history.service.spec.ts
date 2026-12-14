@@ -20,13 +20,20 @@ describe('ReportHistoryService', () => {
     const sheets = TestBed.inject(SheetsService);
     const history = TestBed.inject(ReportHistoryService);
 
-    sheets.importLocalCsv('TIENDA,SUPERVISOR\nTJV MARRIOT,Yeferson Acosta\n', 'test.csv');
+    sheets.importLocalCsv(
+      'TIENDA,SUPERVISOR,CIUDAD,CORREO,GERENTE,OPERADOR\nTJV MARRIOT,Yeferson Acosta,Bogotá,marriott@juanvaldezcafe.com,Diego Muñoz,Propia\n',
+      'test.csv',
+    );
     const report = await history.createDemoReport(true);
 
     expect(report.id).toMatch(/^JV-SOST-\d{8}-\d{3}$/);
     expect(report.fecha).toMatch(/^\d{4}\/\d{2}\/\d{2}:\d{2}:\d{2}:\d{2}$/);
     expect(report.tienda).toBe('TJV MARRIOT');
     expect(report.supervisorTienda).toBe('Yeferson Acosta');
+    expect(report.ciudad).toBe('Bogotá');
+    expect(report.correo).toBe('marriott@juanvaldezcafe.com');
+    expect(report.gerente).toBe('Diego Muñoz');
+    expect(report.operador).toBe('Propia');
     expect(report.supervisorMatchStatus).toBe('matched');
     expect(report.siguientesPasos.length).toBeGreaterThan(0);
     expect(report.transcripcion.length).toBeGreaterThan(0);

@@ -58,6 +58,7 @@ export class GeminiAudioService {
           mimeType: audio.mimeType,
           fileName: audio.fileName,
           durationSeconds: audio.durationSeconds,
+          timeZone: this.resolveBrowserTimeZone(),
         }),
       });
     } catch (err) {
@@ -165,6 +166,15 @@ export class GeminiAudioService {
       );
     }
     return finalResult;
+  }
+
+  /** Obtiene la zona horaria IANA del dispositivo (Colombia por defecto si falla). */
+  private resolveBrowserTimeZone(): string {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Bogota';
+    } catch {
+      return 'America/Bogota';
+    }
   }
 
   /**

@@ -90,6 +90,76 @@ describe('store-matcher', () => {
     expect(reports[0].sheetsSyncStatus).toBe('synced');
   });
 
+  it('parses 6-column Supervisores rows (CIUDAD, CORREO, GERENTE, OPERADOR)', () => {
+    const extendedCsv = `TIENDA,SUPERVISOR,CIUDAD,CORREO,GERENTE,OPERADOR
+"TJV AEROP CUCUTA 2","Walter Tolosa","Cúcuta","aeropuertocucuta2.jv@juanvaldezcafe.com","Diego Muñoz","Propia"
+"TJV DIAGONAL SANTAN","Walter Tolosa","Cúcuta","diagonalsantander.jv@juanvaldezcafe.com","Diego Muñoz","Propia"
+"CINECO MOLINOS MEDELLIN","Erick Gutierrez","Medellín","mmolinos@cinecolombia.com","Diego Muñoz","Cine Colombia"
+`;
+    const entries = mapRowsToStoreSupervisors(parseCsvMatrix(extendedCsv));
+    expect(entries.length).toBe(3);
+    expect(entries[0].ciudad).toBe('Cúcuta');
+    expect(entries[0].correo).toBe('aeropuertocucuta2.jv@juanvaldezcafe.com');
+    expect(entries[0].gerente).toBe('Diego Muñoz');
+    expect(entries[0].operador).toBe('Propia');
+
+    const aero2 = lookupSupervisorInDirectory('Aeropuerto Cúcuta 2', entries, true);
+    expect(aero2.status).toBe('matched');
+    expect(aero2.matchedSheetStoreName).toBe('TJV AEROP CUCUTA 2');
+    expect(aero2.supervisorTienda).toBe('Walter Tolosa');
+    expect(aero2.ciudad).toBe('Cúcuta');
+    expect(aero2.correo).toBe('aeropuertocucuta2.jv@juanvaldezcafe.com');
+    expect(aero2.gerente).toBe('Diego Muñoz');
+    expect(aero2.operador).toBe('Propia');
+
+    const santan = lookupSupervisorInDirectory('Diagonal Santander', entries, true);
+    expect(santan.status).toBe('matched');
+    expect(santan.matchedSheetStoreName).toBe('TJV DIAGONAL SANTAN');
+
+    const cineco = lookupSupervisorInDirectory('Cineco Molinos Medellín', entries, true);
+    expect(cineco.status).toBe('matched');
+    expect(cineco.matchedSheetStoreName).toBe('CINECO MOLINOS MEDELLIN');
+    expect(cineco.operador).toBe('Cine Colombia');
+  });
+
+  it('maps 11-column Registro rows including CIUDAD, CORREO, GERENTE, OPERADOR', () => {
+    const rows = [
+      [
+        'ID',
+        'FECHA',
+        'TRANCRIPCION',
+        'RESUMEN DE LA TRANSCRIPCION',
+        'SIGUIENTES PASOS',
+        'TIENDA',
+        'SUPERVISOR TIENDA',
+        'CIUDAD',
+        'CORREO',
+        'GERENTE',
+        'OPERADOR',
+      ],
+      [
+        'JV-SOST-20261214-001',
+        '2026/12/14:11:30:00',
+        'Visita a CINECO MOLINOS MEDELLIN...',
+        'Incidencia menor en punto ecológico',
+        '1. Reponer bolsas',
+        'CINECO MOLINOS MEDELLIN',
+        'Erick Gutierrez',
+        'Medellín',
+        'mmolinos@cinecolombia.com',
+        'Diego Muñoz',
+        'Cine Colombia',
+      ],
+    ];
+
+    const reports = mapRowsToRegistroReports(rows);
+    expect(reports.length).toBe(1);
+    expect(reports[0].ciudad).toBe('Medellín');
+    expect(reports[0].correo).toBe('mmolinos@cinecolombia.com');
+    expect(reports[0].gerente).toBe('Diego Muñoz');
+    expect(reports[0].operador).toBe('Cine Colombia');
+  });
+
   it('extracts Spreadsheet ID from full Google Sheets URL', () => {
     expect(
       extractSpreadsheetId(

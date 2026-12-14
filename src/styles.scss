@@ -61,6 +61,12 @@ body {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
+// Permite cortar correos extensos en pantallas móviles estrechas sin desbordar tarjetas
+.mail-wrap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
 // Sistema de botones accesibles (área táctil >= 42px en estándar y 48px en CTA móvil)
 .btn {
   display: inline-flex;
@@ -320,6 +326,57 @@ body {
   @media (min-width: 640px) {
     border-radius: var(--radius-lg);
   }
+}
+
+.jv-modal-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--jv-white);
+}
+
+.jv-kv-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+
+  @media (min-width: 560px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.jv-kv-box {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--jv-border);
+  background: var(--jv-canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  &.is-highlight {
+    border-color: rgba(215, 0, 33, 0.22);
+    background: var(--jv-red-tint);
+  }
+}
+
+.jv-section-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 0.94rem;
+    font-weight: 800;
+  }
+}
+
+.jv-summary-text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--jv-ink-secondary);
 }
 
 // Listas numeradas de Siguientes Pasos, citas de transcripción y animaciones

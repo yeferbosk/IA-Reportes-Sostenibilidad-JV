@@ -282,6 +282,10 @@ export class AudioAnalyzerComponent implements OnDestroy {
       'SIGUIENTES PASOS': report.siguientesPasos,
       TIENDA: report.tienda,
       'SUPERVISOR TIENDA': report.supervisorTienda,
+      CIUDAD: report.ciudad || '',
+      CORREO: report.correo || '',
+      GERENTE: report.gerente || '',
+      OPERADOR: report.operador || '',
     };
     this.copyToClipboard(JSON.stringify(payload, null, 2), 'json');
   }
