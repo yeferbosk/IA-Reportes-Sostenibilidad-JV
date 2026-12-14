@@ -60,7 +60,7 @@
         type="search"
         [ngModel]="searchQuery()"
         (ngModelChange)="searchQuery.set($event)"
-        placeholder="Buscar por ID, tienda, supervisor o resumen..."
+        placeholder="Buscar por ID, tienda, ciudad, supervisor, gerente u operador..."
       />
 
       <div class="filter-pills">
@@ -139,10 +139,34 @@
                 <span class="meta-label">Supervisor:</span>
                 <strong>{{ item.supervisorTienda }}</strong>
               </div>
+              @if (item.ciudad) {
+                <div>
+                  <span class="meta-label">Ciudad:</span>
+                  <strong>{{ item.ciudad }}</strong>
+                </div>
+              }
+              @if (item.operador) {
+                <div>
+                  <span class="meta-label">Operador:</span>
+                  <strong>{{ item.operador }}</strong>
+                </div>
+              }
+              @if (item.gerente) {
+                <div>
+                  <span class="meta-label">Gerente:</span>
+                  <strong>{{ item.gerente }}</strong>
+                </div>
+              }
+              @if (item.correo) {
+                <div>
+                  <span class="meta-label">Correo:</span>
+                  <strong class="mail-wrap">{{ item.correo }}</strong>
+                </div>
+              }
             </div>
 
             <p class="row-summary">{{ item.resumen }}</p>
-            <span class="open-hint">Toca para ver transcripción y siguientes pasos →</span>
+            <span class="open-hint">Toca para ver detalle completo →</span>
           </article>
         }
       </div>
@@ -153,3 +177,140 @@
     }
   </div>
 </section>
+
+<!-- Ventana emergente (modal / bottom-sheet móvil) con toda la información del reporte seleccionado -->
+@if (modalReport(); as report) {
+  <div
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-report-title"
+    (click)="closeModal()"
+  >
+    <article class="modal-panel" (click)="$event.stopPropagation()">
+      <header class="jv-card-header jv-modal-header">
+        <div>
+          <div class="row-badges">
+            @if (report.sheetsSyncStatus === 'synced') {
+              <span class="badge badge-green">Guardado en Google Sheets · Registro</span>
+            } @else if (report.isDemo) {
+              <span class="badge badge-amber">Simulación Demo</span>
+            } @else {
+              <span class="badge badge-amber">Pendiente guardar en Sheets</span>
+            }
+            <span class="badge badge-neutral">{{ report.categoriaSostenibilidad }}</span>
+          </div>
+          <h2 id="modal-report-title" class="section-heading">Detalle de Reporte</h2>
+        </div>
+
+        <div class="header-actions">
+          @if (report.sheetsSyncStatus !== 'synced' && !report.isDemo) {
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="persistingReport()"
+              (click)="retryPersistModalReport(report.id)"
+            >
+              Guardar en Sheets
+            </button>
+          }
+          <button type="button" class="btn btn-secondary btn-sm" (click)="copyJson(report)">
+            {{ copiedField() === 'json' ? '¡JSON copiado!' : 'Copiar JSON' }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            (click)="closeModal()"
+            aria-label="Cerrar ventana emergente"
+          >
+            ✕ Cerrar
+          </button>
+        </div>
+      </header>
+
+      <div class="jv-card-body history-body">
+        @if (report.sheetsSyncError && report.sheetsSyncStatus !== 'synced') {
+          <div class="alert alert-warning">{{ report.sheetsSyncError }}</div>
+        }
+
+        <div class="jv-kv-grid">
+          <div class="jv-kv-box">
+            <span class="field-caption">ID</span>
+            <strong class="mono modal-id">{{ report.id }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">FECHA (AAAA/MM/DD:HH:MM:SS)</span>
+            <strong class="mono">{{ report.fecha }}</strong>
+          </div>
+          <div class="jv-kv-box is-highlight">
+            <span class="field-caption">TIENDA</span>
+            <strong>{{ report.tienda }}</strong>
+          </div>
+          <div class="jv-kv-box is-highlight">
+            <div class="row-top">
+              <span class="field-caption">SUPERVISOR TIENDA</span>
+              @if (report.supervisorMatchStatus === 'matched') {
+                <span class="badge badge-green">Supervisores ✓</span>
+              }
+            </div>
+            <strong>{{ report.supervisorTienda }}</strong>
+            @if (
+              report.supervisorMatchStatus === 'sheet-not-configured' ||
+              report.supervisorMatchStatus === 'not-found-in-sheet'
+            ) {
+              <button type="button" class="modal-recalc" (click)="recalculateSupervisors()">
+                Rebuscar en Supervisores
+              </button>
+            }
+          </div>
+
+          @if (report.ciudad || report.operador || report.gerente || report.correo) {
+            <div class="jv-kv-box">
+              <span class="field-caption">CIUDAD</span>
+              <strong>{{ report.ciudad || '—' }}</strong>
+            </div>
+            <div class="jv-kv-box">
+              <span class="field-caption">OPERADOR</span>
+              <strong>{{ report.operador || '—' }}</strong>
+            </div>
+            <div class="jv-kv-box">
+              <span class="field-caption">GERENTE</span>
+              <strong>{{ report.gerente || '—' }}</strong>
+            </div>
+            <div class="jv-kv-box">
+              <span class="field-caption">CORREO TIENDA</span>
+              <strong class="mail-wrap">{{ report.correo || '—' }}</strong>
+            </div>
+          }
+        </div>
+
+        <div class="jv-section-block">
+          <h3>Resumen de la transcripción</h3>
+          <p class="jv-summary-text">{{ report.resumen }}</p>
+        </div>
+
+        <div class="jv-section-block">
+          <h3>Siguientes pasos</h3>
+          <ol class="jv-steps-list">
+            @for (step of report.siguientesPasos; track $index) {
+              <li>
+                <span class="jv-step-index">{{ $index + 1 }}</span>
+                <span>{{ step }}</span>
+              </li>
+            }
+          </ol>
+        </div>
+
+        <div class="jv-section-block">
+          <div class="row-top">
+            <h3>Transcripción</h3>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="copyTranscription(report)">
+              {{ copiedField() === 'transcription' ? '¡Copiada!' : 'Copiar' }}
+            </button>
+          </div>
+          <blockquote class="jv-transcription-box">{{ report.transcripcion }}</blockquote>
+        </div>
+      </div>
+    </article>
+  </div>
+}

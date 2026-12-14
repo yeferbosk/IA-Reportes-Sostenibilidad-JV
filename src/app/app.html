@@ -79,8 +79,7 @@
     @if (activeTab() === 'audio') {
       <app-audio-analyzer />
     } @else if (activeTab() === 'reports') {
-      <!-- Al inspeccionar una fila del historial, regresa automáticamente al visor principal -->
-      <app-report-history (inspectReport)="openAudioWithSelectedReport()" />
+      <app-report-history />
     } @else if (activeTab() === 'stats') {
       <app-stats-panel />
     } @else {
