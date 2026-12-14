@@ -140,7 +140,7 @@ function computeStoreSimilarity(queryNorm: string, candidateNorm: string): numbe
 
 /**
  * Busca la tienda mencionada dentro del directorio cargado desde la pestaña Supervisores
- * de Google Sheets (columnas TIENDA y SUPERVISOR).
+ * de Google Sheets (`TIENDA`, `SUPERVISOR`, `CIUDAD`, `CORREO`, `GERENTE`, `OPERADOR`).
  */
 export function lookupSupervisorInDirectory(
   mentionedStore: string,
@@ -179,6 +179,10 @@ export function lookupSupervisorInDirectory(
         status: 'matched',
         matchedSheetStoreName: entry.tienda,
         matchConfidence: 1,
+        ciudad: entry.ciudad || undefined,
+        correo: entry.correo || undefined,
+        gerente: entry.gerente || undefined,
+        operador: entry.operador || undefined,
       };
     }
 
@@ -198,6 +202,10 @@ export function lookupSupervisorInDirectory(
       status: 'matched',
       matchedSheetStoreName: bestEntry.tienda,
       matchConfidence: Number(bestScore.toFixed(2)),
+      ciudad: bestEntry.ciudad || undefined,
+      correo: bestEntry.correo || undefined,
+      gerente: bestEntry.gerente || undefined,
+      operador: bestEntry.operador || undefined,
     };
   }
 
@@ -220,7 +228,8 @@ export function extractSpreadsheetId(input: string): string {
 }
 
 /**
- * Convierte filas de la pestaña Supervisores (TIENDA, SUPERVISOR) en entradas tipadas.
+ * Convierte filas de la pestaña Supervisores
+ * (`TIENDA | SUPERVISOR | CIUDAD | CORREO | GERENTE | OPERADOR`) en entradas tipadas.
  */
 export function mapRowsToStoreSupervisors(rows: string[][]): StoreSupervisorEntry[] {
   if (rows.length === 0) {
@@ -229,24 +238,30 @@ export function mapRowsToStoreSupervisors(rows: string[][]): StoreSupervisorEntr
 
   let tiendaCol = 0;
   let supervisorCol = 1;
+  let ciudadCol = 2;
+  let correoCol = 3;
+  let gerenteCol = 4;
+  let operadorCol = 5;
   let startIndex = 0;
 
   const firstRow = rows[0].map(normalizeHeader);
+  const findOptHeader = (candidates: string[]): number =>
+    firstRow.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
 
-  const detectedTiendaIdx = firstRow.findIndex(
-    (h) => h === 'tienda' || h.includes('tienda') || h === 'sede' || h === 'punto' || h === 'store',
-  );
-  const detectedSupervisorIdx = firstRow.findIndex(
-    (h) =>
-      h === 'supervisor' ||
-      h.includes('supervisor') ||
-      h.includes('responsable') ||
-      h.includes('lider'),
-  );
+  const detectedTiendaIdx = findOptHeader(['tienda', 'sede', 'punto', 'store']);
+  const detectedSupervisorIdx = findOptHeader(['supervisor', 'responsable', 'lider']);
+  const detectedCiudadIdx = findOptHeader(['ciudad', 'city', 'municipio']);
+  const detectedCorreoIdx = findOptHeader(['correo', 'email', 'mail']);
+  const detectedGerenteIdx = findOptHeader(['gerente', 'manager', 'jefe']);
+  const detectedOperadorIdx = findOptHeader(['operador', 'operator', 'franquicia']);
 
   if (detectedTiendaIdx !== -1 || detectedSupervisorIdx !== -1) {
     tiendaCol = detectedTiendaIdx !== -1 ? detectedTiendaIdx : 0;
     supervisorCol = detectedSupervisorIdx !== -1 ? detectedSupervisorIdx : tiendaCol === 0 ? 1 : 0;
+    ciudadCol = detectedCiudadIdx !== -1 ? detectedCiudadIdx : 2;
+    correoCol = detectedCorreoIdx !== -1 ? detectedCorreoIdx : 3;
+    gerenteCol = detectedGerenteIdx !== -1 ? detectedGerenteIdx : 4;
+    operadorCol = detectedOperadorIdx !== -1 ? detectedOperadorIdx : 5;
     startIndex = 1;
   }
 
@@ -257,6 +272,10 @@ export function mapRowsToStoreSupervisors(rows: string[][]): StoreSupervisorEntr
     const row = rows[i];
     const tienda = (row[tiendaCol] ?? '').trim();
     const supervisor = (row[supervisorCol] ?? '').trim();
+    const ciudad = (row[ciudadCol] ?? '').trim();
+    const correo = (row[correoCol] ?? '').trim();
+    const gerente = (row[gerenteCol] ?? '').trim();
+    const operador = (row[operadorCol] ?? '').trim();
 
     if (!tienda) {
       continue;
@@ -271,6 +290,10 @@ export function mapRowsToStoreSupervisors(rows: string[][]): StoreSupervisorEntr
     entries.push({
       tienda,
       supervisor: supervisor || 'Sin supervisor registrado',
+      ciudad,
+      correo,
+      gerente,
+      operador,
       normalizedTienda: normalizeStoreText(tienda, true),
     });
   }
@@ -299,7 +322,7 @@ function splitSiguientesPasosText(raw: string): string[] {
 
 /**
  * Convierte filas de la pestaña Registro de Google Sheets:
- * ID | FECHA | TRANCRIPCION | RESUMEN DE LA TRANSCRIPCION | SIGUIENTES PASOS | TIENDA | SUPERVISOR TIENDA
+ * ID | FECHA | TRANCRIPCION | RESUMEN DE LA TRANSCRIPCION | SIGUIENTES PASOS | TIENDA | SUPERVISOR TIENDA | CIUDAD | CORREO | GERENTE | OPERADOR
  */
 export function mapRowsToRegistroReports(rows: string[][]): SustainabilityReport[] {
   if (rows.length === 0) {
@@ -324,6 +347,10 @@ export function mapRowsToRegistroReports(rows: string[][]): SustainabilityReport
   const pasosCol = findCol(['siguientes', 'pasos'], 4);
   const tiendaCol = findCol(['tienda'], 5);
   const supCol = findCol(['supervisor'], 6);
+  const ciudadCol = findCol(['ciudad', 'city'], 7);
+  const correoCol = findCol(['correo', 'email', 'mail'], 8);
+  const gerenteCol = findCol(['gerente', 'manager'], 9);
+  const operadorCol = findCol(['operador', 'operator'], 10);
 
   const startIndex = hasHeader ? 1 : 0;
   const reports: SustainabilityReport[] = [];
@@ -337,6 +364,10 @@ export function mapRowsToRegistroReports(rows: string[][]): SustainabilityReport
     const pasosRaw = (row[pasosCol] ?? '').trim();
     const tiendaRaw = (row[tiendaCol] ?? '').trim();
     const supervisorRaw = (row[supCol] ?? '').trim();
+    const ciudad = (row[ciudadCol] ?? '').trim() || undefined;
+    const correo = (row[correoCol] ?? '').trim() || undefined;
+    const gerente = (row[gerenteCol] ?? '').trim() || undefined;
+    const operador = (row[operadorCol] ?? '').trim() || undefined;
 
     if (!id && !fecha && !transcripcion && !resumen) {
       continue;
@@ -361,6 +392,10 @@ export function mapRowsToRegistroReports(rows: string[][]): SustainabilityReport
             !supervisorRaw.toLowerCase().includes('pendiente')
           ? 'matched'
           : 'not-found-in-sheet',
+      ciudad,
+      correo,
+      gerente,
+      operador,
       categoriaSostenibilidad: 'Sostenibilidad Procafecol',
       prioridad: 'Media',
       audioFileName: 'Google Sheets · Registro',

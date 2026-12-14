@@ -17,20 +17,28 @@ export type SheetsSyncStatus = 'synced' | 'pending' | 'error';
 /** Nivel de prioridad sugerido por Gemini para la atención del reporte en Sostenibilidad. */
 export type SustainabilityPriority = 'Alta' | 'Media' | 'Baja';
 
-/** Fila normalizada proveniente de la pestaña `Supervisores` (`TIENDA`, `SUPERVISOR`). */
+/** Fila normalizada proveniente de la pestaña `Supervisores` (`TIENDA`, `SUPERVISOR`, `CIUDAD`, `CORREO`, `GERENTE`, `OPERADOR`). */
 export interface StoreSupervisorEntry {
   tienda: string;
   supervisor: string;
+  ciudad: string;
+  correo: string;
+  gerente: string;
+  operador: string;
   /** Nombre preprocesado sin prefijos (`TJV`/`TVJ`) ni tildes para emparejamiento difuso. */
   normalizedTienda: string;
 }
 
-/** Resultado del algoritmo de búsqueda de supervisor en el directorio de tiendas. */
+/** Resultado del algoritmo de búsqueda de supervisor y metadatos de tienda en el directorio. */
 export interface SupervisorLookupResult {
   supervisorTienda: string;
   status: SupervisorMatchStatus;
   matchedSheetStoreName?: string;
   matchConfidence?: number;
+  ciudad?: string;
+  correo?: string;
+  gerente?: string;
+  operador?: string;
 }
 
 /** Archivo de audio cargado o grabado en vivo desde el navegador listo para analizarse. */
@@ -68,6 +76,10 @@ export interface SustainabilityReport {
   supervisorTienda: string;
   supervisorMatchStatus: SupervisorMatchStatus;
   matchedSheetStoreName?: string;
+  ciudad?: string;
+  correo?: string;
+  gerente?: string;
+  operador?: string;
   categoriaSostenibilidad: string;
   prioridad: SustainabilityPriority;
   audioFileName: string;

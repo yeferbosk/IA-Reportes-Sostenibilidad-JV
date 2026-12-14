@@ -98,6 +98,48 @@
               <p class="empty-note">Aún no hay reportes emparejados con supervisores.</p>
             }
           </div>
+
+          <div class="chart-card">
+            <h3>Reportes por Ciudad</h3>
+            @if (topCities().length > 0) {
+              <div class="bars-list">
+                @for (item of topCities(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-labels">
+                      <strong>{{ item.label }}</strong>
+                      <span class="mono bar-count">{{ item.count }}</span>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill" [style.width.%]="item.percent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-note">Sin datos de ciudad registrados aún.</p>
+            }
+          </div>
+
+          <div class="chart-card">
+            <h3>Reportes por Operador</h3>
+            @if (topOperators().length > 0) {
+              <div class="bars-list">
+                @for (item of topOperators(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-labels">
+                      <strong>{{ item.label }}</strong>
+                      <span class="mono bar-count">{{ item.count }}</span>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill bar-fill-dark" [style.width.%]="item.percent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-note">Sin datos de operador registrados aún.</p>
+            }
+          </div>
         </div>
       } @else {
         <div class="empty-stats">

@@ -50,7 +50,7 @@
             type="text"
             [ngModel]="testStoreInput()"
             (ngModelChange)="testStoreInput.set($event)"
-            placeholder="Ej: Marriott, Puente Aéreo, 1959, Floresta..."
+            placeholder="Ej: Aeropuerto Cúcuta 2, Diagonal Santander, Cineco Molinos..."
           />
         </div>
         @if (testLookupResult(); as res) {
@@ -64,6 +64,18 @@
                   ({{ (res.matchConfidence * 100).toFixed(0) }}%)
                 }
               </span>
+              @if (res.ciudad) {
+                <span class="badge badge-neutral">{{ res.ciudad }}</span>
+              }
+              @if (res.operador) {
+                <span class="badge badge-neutral">{{ res.operador }}</span>
+              }
+              @if (res.gerente) {
+                <span class="badge badge-neutral">Gerente: {{ res.gerente }}</span>
+              }
+              @if (res.correo) {
+                <span class="badge badge-neutral mail-wrap">{{ res.correo }}</span>
+              }
             } @else {
               <span class="badge badge-amber">{{ res.status }}</span>
             }
@@ -78,7 +90,7 @@
           type="search"
           [ngModel]="searchTerm()"
           (ngModelChange)="searchTerm.set($event)"
-          placeholder="Filtrar por tienda o supervisor..."
+          placeholder="Filtrar por tienda, ciudad, supervisor, gerente u operador..."
         />
         <span class="badge badge-neutral">
           {{ filteredEntries().length }} de {{ sheetsService.entries().length }} tiendas
@@ -93,6 +105,10 @@
                 <th>#</th>
                 <th>Tienda</th>
                 <th>Supervisor</th>
+                <th>Ciudad</th>
+                <th>Correo</th>
+                <th>Gerente</th>
+                <th>Operador</th>
               </tr>
             </thead>
             <tbody>
@@ -101,6 +117,10 @@
                   <td class="mono muted-cell">{{ idx + 1 }}</td>
                   <td><strong>{{ item.tienda }}</strong></td>
                   <td>{{ item.supervisor }}</td>
+                  <td>{{ item.ciudad || '—' }}</td>
+                  <td class="mail-wrap">{{ item.correo || '—' }}</td>
+                  <td>{{ item.gerente || '—' }}</td>
+                  <td>{{ item.operador || '—' }}</td>
                 </tr>
               }
             </tbody>

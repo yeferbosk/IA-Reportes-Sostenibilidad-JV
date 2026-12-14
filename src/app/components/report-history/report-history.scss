@@ -151,3 +151,21 @@
   border-radius: var(--radius-md);
   color: var(--jv-ink-muted);
 }
+
+// Acento tipográfico y acción dentro de la ventana emergente de detalle
+.modal-id {
+  color: var(--jv-red);
+}
+
+.modal-recalc {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--jv-red);
+  text-decoration: underline;
+  cursor: pointer;
+}

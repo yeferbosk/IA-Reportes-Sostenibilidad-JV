@@ -40,11 +40,6 @@ export class App implements OnInit {
     void this.initializeBackendData();
   }
 
-  /** Regresa a la vista de audio tras seleccionar una ficha en el historial para inspeccionar su detalle. */
-  protected openAudioWithSelectedReport(): void {
-    this.activeTab.set('audio');
-  }
-
   /**
    * Secuencia inicial de sincronización contra Netlify Functions:
    * 1) consulta estado del entorno (`/api/health`),

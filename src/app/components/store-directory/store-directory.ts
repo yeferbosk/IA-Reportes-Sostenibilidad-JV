@@ -27,7 +27,7 @@ export class StoreDirectoryComponent {
     null,
   );
 
-  /** Entradas de la pestaña `Supervisores` filtradas por nombre de tienda o supervisor. */
+  /** Entradas de `Supervisores` filtradas por tienda, supervisor, ciudad, correo, gerente u operador. */
   protected readonly filteredEntries = computed(() => {
     const q = this.searchTerm().trim().toLowerCase();
     const list = this.sheetsService.entries();
@@ -35,7 +35,11 @@ export class StoreDirectoryComponent {
     return list.filter(
       (item) =>
         item.tienda.toLowerCase().includes(q) ||
-        item.supervisor.toLowerCase().includes(q),
+        item.supervisor.toLowerCase().includes(q) ||
+        item.ciudad.toLowerCase().includes(q) ||
+        item.correo.toLowerCase().includes(q) ||
+        item.gerente.toLowerCase().includes(q) ||
+        item.operador.toLowerCase().includes(q),
     );
   });
 
