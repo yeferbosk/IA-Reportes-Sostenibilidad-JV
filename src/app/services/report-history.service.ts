@@ -94,6 +94,10 @@ export class ReportHistoryService {
       supervisorTienda: lookup.supervisorTienda,
       supervisorMatchStatus: lookup.status,
       matchedSheetStoreName: lookup.matchedSheetStoreName,
+      ciudad: lookup.ciudad,
+      correo: lookup.correo,
+      gerente: lookup.gerente,
+      operador: lookup.operador,
       categoriaSostenibilidad: params.analysis.categoriaSostenibilidad,
       prioridad: params.analysis.prioridad,
       audioFileName: params.audioFileName,
@@ -165,7 +169,18 @@ export class ReportHistoryService {
       }
       for (const remote of remoteReports) {
         if (!mergedMap.has(remote.id)) {
-          mergedMap.set(remote.id, remote);
+          // Enriquece filas históricas de Registro usando el maestro Supervisores si faltan columnas nuevas.
+          const lookup =
+            !remote.ciudad || !remote.correo || !remote.gerente || !remote.operador
+              ? this.sheetsService.lookupSupervisor(remote.tienda)
+              : null;
+          mergedMap.set(remote.id, {
+            ...remote,
+            ciudad: remote.ciudad || lookup?.ciudad,
+            correo: remote.correo || lookup?.correo,
+            gerente: remote.gerente || lookup?.gerente,
+            operador: remote.operador || lookup?.operador,
+          });
         }
       }
 
@@ -205,7 +220,7 @@ export class ReportHistoryService {
     return { synced, failed };
   }
 
-  /** Reevalúa el emparejamiento tienda -> supervisor de todo el historial tras actualizar `Supervisores`. */
+  /** Reevalúa el emparejamiento tienda -> supervisor y metadatos de tienda de todo el historial. */
   recalculateSupervisors(): void {
     const updated = this._reports().map((report) => {
       const lookup = this.sheetsService.lookupSupervisor(report.tienda);
@@ -218,6 +233,10 @@ export class ReportHistoryService {
         supervisorTienda: lookup.supervisorTienda,
         supervisorMatchStatus: lookup.status,
         matchedSheetStoreName: lookup.matchedSheetStoreName,
+        ciudad: lookup.ciudad || report.ciudad,
+        correo: lookup.correo || report.correo,
+        gerente: lookup.gerente || report.gerente,
+        operador: lookup.operador || report.operador,
       };
     });
     this._reports.set(updated);
@@ -304,6 +323,10 @@ export class ReportHistoryService {
       'SIGUIENTES PASOS',
       'TIENDA',
       'SUPERVISOR TIENDA',
+      'CIUDAD',
+      'CORREO',
+      'GERENTE',
+      'OPERADOR',
     ];
 
     const escapeCsv = (value: string): string => `"${value.replace(/"/g, '""')}"`;
@@ -319,6 +342,10 @@ export class ReportHistoryService {
           r.siguientesPasos.map((s, idx) => `${idx + 1}. ${s}`).join('\n'),
           r.tienda,
           r.supervisorTienda,
+          r.ciudad || '',
+          r.correo || '',
+          r.gerente || '',
+          r.operador || '',
         ]
           .map(escapeCsv)
           .join(','),
