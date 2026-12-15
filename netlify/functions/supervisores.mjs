@@ -8,13 +8,13 @@ import {
 
 /**
  * `GET /api/supervisores`
- * Lee y normaliza las columnas `TIENDA`, `SUPERVISOR`, `CIUDAD`, `CORREO`, `GERENTE`
- * y `OPERADOR` desde la pestaña `Supervisores` de Google Sheets (`A:F`).
+ * Lee y normaliza las 10 columnas (`CECO`, `TIENDA`, `CIUDAD`, `Regional`, `SEGMENTO`,
+ * `FORMATO ICG`, `SUPERVISOR`, `GERENTE`, `CORREO`, `OPERADOR`) desde `Supervisores!A:J`.
  */
 export default async () => {
   try {
     const env = loadServerEnv();
-    const rows = await readSheetValues(env, `${env.supervisorsSheetName}!A:F`);
+    const rows = await readSheetValues(env, `${env.supervisorsSheetName}!A:J`);
     const entries = mapRowsToStoreSupervisors(rows);
     return jsonResponse(200, {
       entries,

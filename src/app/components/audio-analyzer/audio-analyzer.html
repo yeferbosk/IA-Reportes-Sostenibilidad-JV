@@ -7,11 +7,16 @@
     (dragleave)="onDragLeave($event)"
     (drop)="onDrop($event)"
   >
-    <!-- Fila superior de telemetría rápida: cantidad de tiendas sincronizadas y estado del backend -->
+    <!-- Fila superior de telemetría rápida: cantidad de tiendas, usuario en sesión y estado del backend -->
     <div class="hero-status-row">
       <span class="badge badge-neutral">
         {{ sheetsService.entries().length }} tiendas listas
       </span>
+      @if (userSession.selectedUser(); as activeUser) {
+        <span class="badge badge-green">Reporta: {{ activeUser.nombre }}</span>
+      } @else {
+        <span class="badge badge-amber">Selecciona usuario arriba</span>
+      }
       @if (configService.canWriteToSheets()) {
         <span class="badge badge-green">Cuenta de Servicio activa</span>
       } @else if (configService.healthLoaded() && !configService.apiReachable()) {
@@ -21,9 +26,13 @@
       }
     </div>
 
-    <!-- Botón circular protagonista en el centro: controla MediaRecorder con pulso animado -->
+    <!-- Botón circular protagonista en el centro: controla MediaRecorder con aura reactiva al audio -->
     <div class="center-mic-zone">
-      <div class="mic-ring-outer" [class.recording-pulse]="isRecording()">
+      <div
+        class="mic-ring-outer"
+        [class.is-recording]="isRecording()"
+        [style.--mic-level]="micAudioLevel()"
+      >
         <button
           type="button"
           class="big-mic-btn"
@@ -147,24 +156,15 @@
     @if (warningMessage(); as warn) {
       <div class="alert alert-warning">{{ warn }}</div>
     }
-
-    <!-- Barra de pruebas offline: genera fichas sintéticas con o sin tienda mencionada -->
-    <div class="demo-bar">
-      <span class="demo-caption">Prueba rápida sin consumir API:</span>
-      <div class="demo-actions">
-        <button type="button" class="btn btn-ghost btn-sm" (click)="runDemo(true)">
-          Demo con tienda
-        </button>
-        <button type="button" class="btn btn-ghost btn-sm" (click)="runDemo(false)">
-          Demo sin tienda
-        </button>
-      </div>
-    </div>
   </section>
 
   <!-- Ficha detallada del reporte seleccionado/reciente (replica las 7 columnas de Registro) -->
   @if (currentReport(); as report) {
-    <section class="jv-card result-sheet">
+    <section
+      #resultCard
+      class="jv-card result-sheet"
+      [class.jv-result-highlight]="highlightResult()"
+    >
       <!-- Encabezado de la ficha con estado de persistencia en Sheets y acciones rápidas -->
       <div class="jv-card-header">
         <div>
@@ -181,8 +181,8 @@
           <h2 class="result-title">Ficha de Análisis Sostenibilidad</h2>
         </div>
 
-        <div class="result-header-actions">
-          @if (report.sheetsSyncStatus !== 'synced' && !report.isDemo) {
+        @if (report.sheetsSyncStatus !== 'synced' && !report.isDemo) {
+          <div class="result-header-actions">
             <button
               type="button"
               class="btn btn-primary btn-sm"
@@ -190,15 +190,15 @@
             >
               Guardar en Sheets
             </button>
-          }
-          <button type="button" class="btn btn-secondary btn-sm" (click)="copyJson(report)">
-            {{ copiedField() === 'json' ? '¡JSON copiado!' : 'Copiar JSON' }}
-          </button>
-        </div>
+          </div>
+        }
       </div>
 
-      <!-- Grid de campos estructurados: ID, Fecha, Tienda y Supervisor asignado -->
+      <!-- Grid de campos estructurados: ID, Fecha, Punto Operativo, Quién Reporta, CECO, Regional, Segmento, Formato, Supervisor, Gerente y Correo -->
       <div class="jv-card-body result-body">
+        @if (report.sheetsSyncError && report.sheetsSyncStatus !== 'synced') {
+          <div class="alert alert-warning">{{ report.sheetsSyncError }}</div>
+        }
         <div class="kv-grid">
           <div class="kv-box">
             <span class="field-caption">ID</span>
@@ -209,12 +209,21 @@
             <strong class="mono">{{ report.fecha }}</strong>
           </div>
           <div class="kv-box kv-highlight">
-            <span class="field-caption">TIENDA</span>
+            <span class="field-caption">PUNTO OPERATIVO</span>
             <strong>{{ report.tienda }}</strong>
           </div>
           <div class="kv-box kv-highlight">
             <div class="sup-head">
-              <span class="field-caption">SUPERVISOR TIENDA</span>
+              <span class="field-caption">QUIÉN REPORTA LA NOVEDAD</span>
+              @if (report.reportadoPorCargo) {
+                <span class="badge badge-neutral">{{ report.reportadoPorCargo }}</span>
+              }
+            </div>
+            <strong>{{ report.reportadoPor || 'Sin usuario asignado' }}</strong>
+          </div>
+          <div class="kv-box kv-highlight">
+            <div class="sup-head">
+              <span class="field-caption">SUPERVISOR</span>
               @if (report.supervisorMatchStatus === 'matched') {
                 <span class="badge badge-green">Supervisores ✓</span>
               }
@@ -231,24 +240,34 @@
             }
           </div>
 
-          @if (report.ciudad || report.operador || report.gerente || report.correo) {
-            <div class="kv-box">
-              <span class="field-caption">CIUDAD</span>
-              <strong>{{ report.ciudad || '—' }}</strong>
-            </div>
-            <div class="kv-box">
-              <span class="field-caption">OPERADOR</span>
-              <strong>{{ report.operador || '—' }}</strong>
-            </div>
-            <div class="kv-box">
-              <span class="field-caption">GERENTE</span>
-              <strong>{{ report.gerente || '—' }}</strong>
-            </div>
-            <div class="kv-box">
-              <span class="field-caption">CORREO TIENDA</span>
-              <strong class="mail-wrap">{{ report.correo || '—' }}</strong>
-            </div>
-          }
+          <div class="kv-box">
+            <span class="field-caption">CENTRO DE COSTO (CECO)</span>
+            <strong class="mono">{{ report.ceco || '—' }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">CIUDAD</span>
+            <strong>{{ report.ciudad || '—' }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">REGIONAL</span>
+            <strong>{{ report.regional || '—' }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">SEGMENTO</span>
+            <strong>{{ report.segmento || '—' }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">FORMATO</span>
+            <strong>{{ report.formato || '—' }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">GERENTE</span>
+            <strong>{{ report.gerente || '—' }}</strong>
+          </div>
+          <div class="kv-box">
+            <span class="field-caption">CORREO TIENDA</span>
+            <strong class="mail-wrap">{{ report.correo || '—' }}</strong>
+          </div>
         </div>
 
         <!-- Resumen ejecutivo generado por Gemini 2.5 Flash -->
@@ -259,7 +278,7 @@
 
         <!-- Lista numerada de compromisos operativos accionables -->
         <div class="block">
-          <h3>Siguientes pasos</h3>
+          <h3>Pasos sugeridos (IA)</h3>
           <ol class="jv-steps-list">
             @for (step of report.siguientesPasos; track $index) {
               <li>
@@ -282,5 +301,77 @@
         </div>
       </div>
     </section>
+  }
+
+  <!-- Ventana emergente de confirmación visual al registrar un nuevo reporte -->
+  @if (successPopupReport(); as created) {
+    <div
+      class="modal-backdrop modal-backdrop--center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="created-report-title"
+      (click)="dismissSuccessPopup()"
+    >
+      <div class="modal-panel jv-success-card" (click)="$event.stopPropagation()">
+        <div
+          class="jv-check-circle"
+          [class.jv-check-circle--warning]="created.sheetsSyncStatus !== 'synced' && !created.isDemo"
+          aria-hidden="true"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="38"
+            height="38"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path class="jv-check-path" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+
+        <h2 id="created-report-title" class="jv-success-title">
+          @if (created.sheetsSyncStatus === 'synced') {
+            ¡Reporte registrado con éxito!
+          } @else if (created.isDemo) {
+            ¡Reporte demo generado!
+          } @else {
+            ¡Reporte analizado localmente!
+          }
+        </h2>
+
+        <p class="jv-success-sub">
+          @if (created.sheetsSyncStatus === 'synced') {
+            El audio se procesó con Gemini y quedó guardado automáticamente en Google Sheets (Registro).
+          } @else if (created.isDemo) {
+            Simulación completada. Te desplazamos automáticamente hacia la ficha generada abajo.
+          } @else {
+            Gemini procesó el audio y lo guardó en el historial local listo para reintentar en Sheets.
+          }
+        </p>
+
+        <div class="jv-success-meta">
+          <span class="jv-success-pill">{{ created.tienda }}</span>
+          @if (created.ceco) {
+            <span class="jv-success-pill jv-success-id">CECO {{ created.ceco }}</span>
+          }
+          @if (created.reportadoPor && created.reportadoPor !== 'Sin usuario asignado') {
+            <span class="jv-success-pill">Reporta: {{ created.reportadoPor }}</span>
+          }
+          @if (created.supervisorTienda && created.supervisorTienda !== 'Sin supervisor asignado') {
+            <span class="jv-success-pill">{{ created.supervisorTienda }}</span>
+          }
+          <span class="jv-success-pill jv-success-id">{{ created.id }}</span>
+        </div>
+
+        <div class="jv-success-actions">
+          <button type="button" class="btn btn-primary" (click)="dismissSuccessPopup()">
+            Ver reporte abajo ↓
+          </button>
+        </div>
+      </div>
+    </div>
   }
 </div>

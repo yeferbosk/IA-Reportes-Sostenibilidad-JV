@@ -99,6 +99,9 @@ export default async (req) => {
             ? lookup.matchedSheetStoreName
             : analysis.tienda;
 
+        const reportedBy = String(body.reportedBy ?? '').trim();
+        const reportedByRole = String(body.reportedByRole ?? '').trim() || undefined;
+
         const report = {
           id,
           fecha,
@@ -106,10 +109,16 @@ export default async (req) => {
           resumen: analysis.resumen,
           siguientesPasos: analysis.siguientesPasos,
           tienda: resolvedStore,
+          reportadoPor: reportedBy || 'Sin usuario asignado',
+          reportadoPorCargo: reportedByRole,
           supervisorTienda: lookup.supervisorTienda,
           supervisorMatchStatus: lookup.status,
           matchedSheetStoreName: lookup.matchedSheetStoreName,
+          ceco: lookup.ceco,
           ciudad: lookup.ciudad,
+          regional: lookup.regional,
+          segmento: lookup.segmento,
+          formato: lookup.formato,
           correo: lookup.correo,
           gerente: lookup.gerente,
           operador: lookup.operador,
@@ -121,7 +130,7 @@ export default async (req) => {
           sheetsSyncStatus: 'pending',
         };
 
-        // 3. Persistir la nueva fila de 11 columnas en la pestaña Registro.
+        // 3. Persistir la nueva fila de 15 columnas (A:O) en la pestaña Registro.
         sendEvent({
           stage: 'sheets-save',
           message: 'Guardando reporte en la pestaña Registro de Google Sheets...',

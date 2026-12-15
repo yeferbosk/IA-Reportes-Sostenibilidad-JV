@@ -19,12 +19,17 @@
   margin: 0 auto;
   padding: 10px 14px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 12px;
 
   @media (min-width: 768px) {
     padding: 12px 22px;
+  }
+
+  @media (min-width: 1024px) {
+    flex-wrap: nowrap;
   }
 }
 
@@ -33,6 +38,12 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+
+  @media (min-width: 768px) {
+    flex: 0 1 auto;
+  }
 }
 
 .brand-emblem {
@@ -71,6 +82,9 @@
     font-size: 1.08rem;
     font-weight: 800;
     line-height: 1.1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -102,13 +116,18 @@
   gap: 6px;
   border: none;
   border-radius: var(--radius-pill);
-  padding: 7px 14px;
+  padding: 6px 11px;
   background: transparent;
   color: rgba(255, 255, 255, 0.86);
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+
+  @media (min-width: 1024px) {
+    padding: 7px 14px;
+    font-size: 0.84rem;
+  }
 
   &.active {
     background: var(--jv-white);
@@ -126,7 +145,16 @@
 .topbar-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+
+  @media (min-width: 768px) {
+    width: auto;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
 }
 
 .status-dot-chip {

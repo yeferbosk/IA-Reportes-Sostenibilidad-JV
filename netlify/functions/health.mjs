@@ -20,5 +20,6 @@ export default async () => {
     googleSheetsId: env.googleSheetsId,
     supervisorsSheetName: env.supervisorsSheetName,
     registroSheetName: env.registroSheetName,
+    usersSheetName: env.usersSheetName,
   });
 };

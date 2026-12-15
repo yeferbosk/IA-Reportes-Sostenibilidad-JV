@@ -20,7 +20,7 @@ export default async (req) => {
       return jsonResponse(200, { ok: true });
     }
 
-    const rows = await readSheetValues(env, `${env.registroSheetName}!A:K`);
+    const rows = await readSheetValues(env, `${env.registroSheetName}!A:O`);
     const reports = mapRowsToRegistroReports(rows);
     return jsonResponse(200, { reports });
   } catch (err) {

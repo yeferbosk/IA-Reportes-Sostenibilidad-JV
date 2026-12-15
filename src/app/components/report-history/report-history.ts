@@ -33,7 +33,7 @@ export class ReportHistoryComponent {
   protected readonly retryingPending = signal(false);
   /** Identificador del reporte abierto actualmente en la ventana emergente de detalle. */
   protected readonly modalReportId = signal<string | null>(null);
-  /** Clave temporal (`json` o `transcription`) tras copiar desde la ventana emergente. */
+  /** Bandera temporal (`transcription`) tras copiar desde la ventana emergente. */
   protected readonly copiedField = signal<string | null>(null);
   /** Bloquea doble clic al reintentar guardar en Sheets desde el modal. */
   protected readonly persistingReport = signal(false);
@@ -65,8 +65,13 @@ export class ReportHistoryComponent {
       return (
         r.id.toLowerCase().includes(q) ||
         r.tienda.toLowerCase().includes(q) ||
+        (r.reportadoPor ?? '').toLowerCase().includes(q) ||
+        (r.ceco ?? '').toLowerCase().includes(q) ||
         r.supervisorTienda.toLowerCase().includes(q) ||
         (r.ciudad ?? '').toLowerCase().includes(q) ||
+        (r.regional ?? '').toLowerCase().includes(q) ||
+        (r.segmento ?? '').toLowerCase().includes(q) ||
+        (r.formato ?? '').toLowerCase().includes(q) ||
         (r.correo ?? '').toLowerCase().includes(q) ||
         (r.gerente ?? '').toLowerCase().includes(q) ||
         (r.operador ?? '').toLowerCase().includes(q) ||
@@ -131,24 +136,6 @@ export class ReportHistoryComponent {
   /** Recalcula los cruces contra `Supervisores` desde la ventana emergente. */
   protected recalculateSupervisors(): void {
     this.reportHistory.recalculateSupervisors();
-  }
-
-  /** Copia al portapapeles el JSON completo con las 11 columnas de `Registro`. */
-  protected copyJson(report: SustainabilityReport): void {
-    const payload = {
-      ID: report.id,
-      FECHA: report.fecha,
-      TRANCRIPCION: report.transcripcion,
-      'RESUMEN DE LA TRANSCRIPCION': report.resumen,
-      'SIGUIENTES PASOS': report.siguientesPasos,
-      TIENDA: report.tienda,
-      'SUPERVISOR TIENDA': report.supervisorTienda,
-      CIUDAD: report.ciudad || '',
-      CORREO: report.correo || '',
-      GERENTE: report.gerente || '',
-      OPERADOR: report.operador || '',
-    };
-    this.copyToClipboard(JSON.stringify(payload, null, 2), 'json');
   }
 
   /** Copia al portapapeles el texto literal de la transcripción del reporte. */

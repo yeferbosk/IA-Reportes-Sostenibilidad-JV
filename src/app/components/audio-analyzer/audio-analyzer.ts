@@ -1,4 +1,13 @@
-import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  computed,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   AudioInputData,
   SustainabilityReport,
@@ -7,6 +16,7 @@ import { ConfigService } from '../../services/config.service';
 import { GeminiAudioService } from '../../services/gemini-audio.service';
 import { ReportHistoryService } from '../../services/report-history.service';
 import { SheetsService } from '../../services/sheets.service';
+import { UserSessionService } from '../../services/user-session.service';
 import { formatBytes, formatDuration, isNoStoreMentioned } from '../../utils/formatters';
 
 /** Etapas visuales del flujo de procesamiento de audio con Gemini y Google Sheets. */
@@ -27,12 +37,15 @@ export class AudioAnalyzerComponent implements OnDestroy {
   protected readonly configService = inject(ConfigService);
   protected readonly sheetsService = inject(SheetsService);
   protected readonly reportHistory = inject(ReportHistoryService);
+  protected readonly userSession = inject(UserSessionService);
   private readonly geminiService = inject(GeminiAudioService);
 
   /** Audio actualmente capturado o seleccionado en espera/después de análisis. */
   protected readonly audioInput = signal<AudioInputData | null>(null);
   /** Resalta visualmente la tarjeta de carga al arrastrar un archivo sobre ella. */
   protected readonly dragActive = signal(false);
+  /** Nivel instantáneo de volumen del micrófono [0..1] para animar el aura al grabar. */
+  protected readonly micAudioLevel = signal(0);
   /** Verdadero mientras el micrófono del navegador está grabando chunks de voz. */
   protected readonly isRecording = signal(false);
   /** Controla si al detener la grabación se dispara de inmediato `analyzeCurrentAudio()`. */
@@ -49,8 +62,15 @@ export class AudioAnalyzerComponent implements OnDestroy {
   protected readonly errorMessage = signal<string | null>(null);
   /** Advertencia parcial (p. ej. Gemini respondió pero faltó escribir en Sheets). */
   protected readonly warningMessage = signal<string | null>(null);
-  /** Clave temporal (`json` o `transcription`) para confirmar visualmente copiado en portapapeles. */
+  /** Bandera temporal (`transcription`) para confirmar visualmente copiado en portapapeles. */
   protected readonly copiedField = signal<string | null>(null);
+  /** Reporte recién creado mostrado en la ventana emergente de confirmación con chulito. */
+  protected readonly successPopupReport = signal<SustainabilityReport | null>(null);
+  /** Resalta brevemente la ficha recién renderizada tras hacer auto-scroll. */
+  protected readonly highlightResult = signal(false);
+
+  /** Referencia al card inferior de resultado para hacer scroll automático al registrar un reporte. */
+  private readonly resultCard = viewChild<ElementRef<HTMLElement>>('resultCard');
 
   /** Ficha del reporte actualmente seleccionado para mostrarse debajo de los controles. */
   protected readonly currentReport = computed<SustainabilityReport | null>(() =>
@@ -64,13 +84,28 @@ export class AudioAnalyzerComponent implements OnDestroy {
   private mediaStream: MediaStream | null = null;
   private recordingChunks: Blob[] = [];
   private recordingIntervalId: ReturnType<typeof setInterval> | null = null;
+  private audioContext: AudioContext | null = null;
+  private analyserNode: AnalyserNode | null = null;
+  private levelRafId: number | null = null;
+  private scrollTimerId: ReturnType<typeof setTimeout> | null = null;
+  private successTimerId: ReturnType<typeof setTimeout> | null = null;
+  private highlightTimerId: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly formatBytes = formatBytes;
   protected readonly formatDuration = formatDuration;
   protected readonly isNoStoreMentioned = isNoStoreMentioned;
 
-  /** Libera micrófono activo y ObjectURL del audio al destruir el componente. */
+  /** Cierra la ventana emergente de confirmación al presionar Escape y enfoca el reporte abajo. */
+  @HostListener('document:keydown.escape')
+  protected onEscapeKey(): void {
+    if (this.successPopupReport()) {
+      this.dismissSuccessPopup();
+    }
+  }
+
+  /** Libera micrófono activo, temporizadores de UI y ObjectURL del audio al destruir el componente. */
   ngOnDestroy(): void {
+    this.clearCelebrationTimers();
     this.stopRecordingInternal(true);
     this.revokeCurrentAudioUrl();
   }
@@ -179,6 +214,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
       recorder.start(250);
       this.isRecording.set(true);
       this.recordingSeconds.set(0);
+      this.startAudioLevelMonitor(stream);
       this.recordingIntervalId = setInterval(() => {
         this.recordingSeconds.update((v) => v + 1);
       }, 1000);
@@ -216,6 +252,13 @@ export class AudioAnalyzerComponent implements OnDestroy {
     const audio = this.audioInput();
     if (!audio || this.isBusy()) return;
 
+    if (!this.userSession.hasActiveUser()) {
+      this.warningMessage.set(
+        'Antes de enviar el reporte, selecciona arriba qué persona tiene la sesión iniciada (pestaña Usuarios).',
+      );
+      return;
+    }
+
     this.errorMessage.set(null);
     this.warningMessage.set(null);
     this.progressStatus.set(
@@ -242,6 +285,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
       }
 
       this.stage.set('done');
+      this.celebrateCreatedReport(response.report);
     } catch (err) {
       this.stage.set('idle');
       this.errorMessage.set(
@@ -260,11 +304,14 @@ export class AudioAnalyzerComponent implements OnDestroy {
     }
   }
 
-  /** Genera un caso demo local (con o sin mención de tienda) para pruebas rápidas de interfaz. */
-  protected async runDemo(withStore: boolean): Promise<void> {
-    this.errorMessage.set(null);
-    this.warningMessage.set(null);
-    await this.reportHistory.createDemoReport(withStore);
+  /** Cierra la ventana emergente de éxito y asegura el enfoque visual en la ficha del reporte. */
+  protected dismissSuccessPopup(): void {
+    if (this.successTimerId) {
+      clearTimeout(this.successTimerId);
+      this.successTimerId = null;
+    }
+    this.successPopupReport.set(null);
+    this.scrollToLatestReport();
   }
 
   /** Recalcula los supervisores del historial local contra el maestro `Supervisores` vigente. */
@@ -272,27 +319,57 @@ export class AudioAnalyzerComponent implements OnDestroy {
     this.reportHistory.recalculateSupervisors();
   }
 
-  /** Copia al portapapeles el objeto JSON con exactamente los encabezados de la hoja `Registro`. */
-  protected copyJson(report: SustainabilityReport): void {
-    const payload = {
-      ID: report.id,
-      FECHA: report.fecha,
-      TRANCRIPCION: report.transcripcion,
-      'RESUMEN DE LA TRANSCRIPCION': report.resumen,
-      'SIGUIENTES PASOS': report.siguientesPasos,
-      TIENDA: report.tienda,
-      'SUPERVISOR TIENDA': report.supervisorTienda,
-      CIUDAD: report.ciudad || '',
-      CORREO: report.correo || '',
-      GERENTE: report.gerente || '',
-      OPERADOR: report.operador || '',
-    };
-    this.copyToClipboard(JSON.stringify(payload, null, 2), 'json');
-  }
-
   /** Copia al portapapeles el texto literal de la transcripción generada por Gemini. */
   protected copyTranscription(report: SustainabilityReport): void {
     this.copyToClipboard(report.transcripcion, 'transcription');
+  }
+
+  /** Muestra confirmación emergente con chulito, resalta la ficha nueva y baja la pantalla. */
+  private celebrateCreatedReport(report: SustainabilityReport): void {
+    this.clearCelebrationTimers();
+    this.successPopupReport.set(report);
+    this.highlightResult.set(true);
+
+    // Espera un ciclo breve para asegurar que `#resultCard` ya exista en el DOM tras el signal.
+    this.scrollTimerId = setTimeout(() => {
+      this.scrollToLatestReport();
+      this.scrollTimerId = null;
+    }, 90);
+
+    this.successTimerId = setTimeout(() => {
+      this.successPopupReport.set(null);
+      this.successTimerId = null;
+      this.scrollToLatestReport();
+    }, 2600);
+
+    this.highlightTimerId = setTimeout(() => {
+      this.highlightResult.set(false);
+      this.highlightTimerId = null;
+    }, 3600);
+  }
+
+  /** Desplaza suavemente la ventana hasta la ficha del reporte recién creado debajo del grabador. */
+  private scrollToLatestReport(): void {
+    const el = this.resultCard()?.nativeElement;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  /** Cancela temporizadores activos de confirmación y desplazamiento para evitar fugas. */
+  private clearCelebrationTimers(): void {
+    if (this.scrollTimerId) {
+      clearTimeout(this.scrollTimerId);
+      this.scrollTimerId = null;
+    }
+    if (this.successTimerId) {
+      clearTimeout(this.successTimerId);
+      this.successTimerId = null;
+    }
+    if (this.highlightTimerId) {
+      clearTimeout(this.highlightTimerId);
+      this.highlightTimerId = null;
+    }
   }
 
   /** Valida extensión/MIME del archivo subido y reemplaza el audio activo en memoria. */
@@ -363,6 +440,68 @@ export class AudioAnalyzerComponent implements OnDestroy {
     return '';
   }
 
+  /** Inicia lectura en tiempo real del nivel de volumen (`AudioContext` + `AnalyserNode`) para animar el aura. */
+  private startAudioLevelMonitor(stream: MediaStream): void {
+    this.stopAudioLevelMonitor();
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+
+      const ctx = new AudioCtx();
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.72;
+      source.connect(analyser);
+
+      const samples = new Uint8Array(analyser.fftSize);
+      this.audioContext = ctx;
+      this.analyserNode = analyser;
+
+      const tick = () => {
+        if (!this.analyserNode || !this.isRecording()) {
+          this.micAudioLevel.set(0);
+          return;
+        }
+        this.analyserNode.getByteTimeDomainData(samples);
+        let sumSquares = 0;
+        for (let i = 0; i < samples.length; i++) {
+          const normalized = (samples[i] - 128) / 128;
+          sumSquares += normalized * normalized;
+        }
+        const rms = Math.sqrt(sumSquares / samples.length);
+        // Amplifica la voz real filtrando ruido de fondo leve para expandir el aura suavemente.
+        const rawLevel = rms < 0.015 ? 0 : Math.min(1, (rms - 0.015) * 4.2);
+        const smoothed = this.micAudioLevel() * 0.45 + rawLevel * 0.55;
+        this.micAudioLevel.set(Number(smoothed.toFixed(3)));
+        this.levelRafId = requestAnimationFrame(tick);
+      };
+
+      this.levelRafId = requestAnimationFrame(tick);
+    } catch {
+      // Si el navegador restringe Web Audio API, mantiene la grabación normal sin animación extra.
+    }
+  }
+
+  /** Detiene el análisis de volumen en vivo y libera `AudioContext` / `requestAnimationFrame`. */
+  private stopAudioLevelMonitor(): void {
+    if (this.levelRafId !== null) {
+      cancelAnimationFrame(this.levelRafId);
+      this.levelRafId = null;
+    }
+    this.analyserNode = null;
+    if (this.audioContext) {
+      void this.audioContext.close().catch(() => {});
+      this.audioContext = null;
+    }
+    this.micAudioLevel.set(0);
+  }
+
   /** Detiene cronómetro y `MediaRecorder`, opcionalmente descartando el audio al destruir vista. */
   private stopRecordingInternal(discard: boolean): void {
     if (this.recordingIntervalId) {
@@ -370,6 +509,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
       this.recordingIntervalId = null;
     }
     this.isRecording.set(false);
+    this.stopAudioLevelMonitor();
 
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       if (discard) {
@@ -383,6 +523,7 @@ export class AudioAnalyzerComponent implements OnDestroy {
 
   /** Cierra todas las pistas de hardware (`MediaStreamTrack`) para apagar el indicador de micrófono. */
   private cleanupMediaStream(): void {
+    this.stopAudioLevelMonitor();
     if (this.mediaStream) {
       for (const track of this.mediaStream.getTracks()) {
         track.stop();

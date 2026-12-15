@@ -100,6 +100,69 @@
           </div>
 
           <div class="chart-card">
+            <h3>Reportes por Regional</h3>
+            @if (topRegionals().length > 0) {
+              <div class="bars-list">
+                @for (item of topRegionals(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-labels">
+                      <strong>{{ item.label }}</strong>
+                      <span class="mono bar-count">{{ item.count }}</span>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill" [style.width.%]="item.percent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-note">Sin datos de regional registrados aún.</p>
+            }
+          </div>
+
+          <div class="chart-card">
+            <h3>Reportes por Segmento</h3>
+            @if (topSegments().length > 0) {
+              <div class="bars-list">
+                @for (item of topSegments(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-labels">
+                      <strong>{{ item.label }}</strong>
+                      <span class="mono bar-count">{{ item.count }}</span>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill bar-fill-dark" [style.width.%]="item.percent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-note">Sin datos de segmento registrados aún.</p>
+            }
+          </div>
+
+          <div class="chart-card">
+            <h3>Quién Reporta la Novedad</h3>
+            @if (topReporters().length > 0) {
+              <div class="bars-list">
+                @for (item of topReporters(); track item.label) {
+                  <div class="bar-row">
+                    <div class="bar-labels">
+                      <strong>{{ item.label }}</strong>
+                      <span class="mono bar-count">{{ item.count }}</span>
+                    </div>
+                    <div class="bar-track">
+                      <div class="bar-fill" [style.width.%]="item.percent"></div>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="empty-note">Sin personas registradas aún.</p>
+            }
+          </div>
+
+          <div class="chart-card">
             <h3>Reportes por Ciudad</h3>
             @if (topCities().length > 0) {
               <div class="bars-list">

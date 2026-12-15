@@ -462,3 +462,328 @@ body {
   border-color: rgba(215, 0, 33, 0.2);
   border-top-color: var(--jv-red);
 }
+
+/* ============================================================================
+   Confirmación emergente con chulito y auto-scroll al registrar reporte
+   ============================================================================ */
+.modal-backdrop--center {
+  align-items: center;
+  padding: 18px;
+}
+
+@keyframes jv-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes jv-check-draw {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes jv-highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(22, 101, 52, 0.45), var(--shadow-md);
+    border-color: var(--jv-green);
+  }
+  65% {
+    box-shadow: 0 0 0 10px rgba(22, 101, 52, 0.14), var(--shadow-md);
+    border-color: var(--jv-green);
+  }
+  100% {
+    box-shadow: var(--shadow-md);
+    border-color: var(--jv-border);
+  }
+}
+
+.jv-success-card {
+  max-width: 440px;
+  border-radius: var(--radius-lg);
+  padding: 28px 24px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: jv-pop-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.jv-check-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--jv-green-bg);
+  color: var(--jv-green);
+  border: 2px solid var(--jv-green-border);
+  box-shadow: 0 8px 20px rgba(22, 101, 52, 0.14);
+}
+
+.jv-check-circle--warning {
+  background: var(--jv-amber-bg);
+  color: var(--jv-amber);
+  border-color: var(--jv-amber-border);
+  box-shadow: 0 8px 20px rgba(154, 52, 18, 0.12);
+}
+
+.jv-check-path {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 0;
+  animation: jv-check-draw 0.34s ease-out 0.08s both;
+}
+
+.jv-success-title {
+  margin: 4px 0 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--jv-ink);
+  line-height: 1.25;
+}
+
+.jv-success-sub {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--jv-ink-secondary);
+}
+
+.jv-success-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.jv-success-pill {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--jv-ink-secondary);
+  background: var(--jv-surface-alt);
+  border: 1px solid var(--jv-border);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.jv-success-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.jv-success-actions {
+  margin-top: 6px;
+  width: 100%;
+
+  .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+.result-sheet {
+  scroll-margin-top: 18px;
+}
+
+.jv-result-highlight {
+  animation: jv-highlight-pulse 2.2s ease-out;
+}
+
+/* ============================================================================
+   Selector superior de sesión e identidad en cabecera roja (Pestaña Usuarios)
+   ============================================================================ */
+.user-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1.5px solid rgba(255, 255, 255, 0.84);
+  border-radius: 999px;
+  padding: 5px 12px 5px 6px;
+  min-height: 40px;
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--jv-white);
+  font-family: inherit;
+  cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-shadow: 0 4px 12px rgba(80, 0, 12, 0.2);
+  transition: background-color 0.16s ease, transform 0.14s ease;
+
+  @media (min-width: 768px) {
+    flex: 0 1 auto;
+    max-width: 245px;
+    padding: 6px 14px 6px 7px;
+    min-height: 44px;
+  }
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.32);
+  }
+
+  &.is-unassigned {
+    background: rgba(255, 248, 225, 0.96);
+    border-color: #fde047;
+    color: #7c2d12;
+
+    .user-chip-avatar {
+      background: #fef08a;
+      color: #7c2d12;
+    }
+
+    .user-chip-role {
+      color: #9a3412;
+      opacity: 0.9;
+    }
+  }
+}
+
+.user-chip-avatar {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  background: var(--jv-white);
+  color: var(--jv-red);
+  display: grid;
+  place-items: center;
+
+  @media (min-width: 640px) {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+  }
+}
+
+.user-chip-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.user-chip-hello {
+  font-size: 0.82rem;
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @media (min-width: 640px) {
+    font-size: 0.88rem;
+  }
+}
+
+.user-chip-role {
+  font-size: 0.67rem;
+  font-weight: 700;
+  opacity: 0.9;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-chip-caret {
+  font-size: 0.78rem;
+  opacity: 0.9;
+  flex: 0 0 auto;
+}
+
+.jv-user-modal {
+  max-width: 480px;
+  border-radius: var(--radius-lg);
+}
+
+.jv-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jv-user-option {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--jv-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  background: var(--jv-white);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover {
+    border-color: var(--jv-red);
+    background: var(--jv-red-tint);
+  }
+
+  &.is-selected {
+    border-color: var(--jv-green);
+    background: var(--jv-green-bg);
+  }
+}
+
+.jv-user-option-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 0.92rem;
+    color: var(--jv-ink);
+  }
+
+  span {
+    font-size: 0.78rem;
+    color: var(--jv-ink-muted);
+  }
+}
+
+/* Aura y sombra reactiva al volumen del micrófono durante la grabación */
+.center-mic-zone .mic-ring-outer.is-recording {
+  transform: scale(calc(1 + var(--mic-level, 0) * 0.14));
+  box-shadow:
+    0 0 0 calc(var(--mic-level, 0) * 18px)
+      rgba(215, 0, 33, calc(0.14 + var(--mic-level, 0) * 0.32)),
+    0 0 calc(20px + var(--mic-level, 0) * 34px)
+      rgba(215, 0, 33, calc(0.12 + var(--mic-level, 0) * 0.44));
+  transition:
+    transform 0.08s ease-out,
+    box-shadow 0.08s ease-out;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+    border-radius: 50%;
+    border: 2px solid rgba(215, 0, 33, calc(0.2 + var(--mic-level, 0) * 0.6));
+    transform: scale(calc(0.98 + var(--mic-level, 0) * 0.18));
+    opacity: calc(0.42 + var(--mic-level, 0) * 0.58);
+    transition:
+      transform 0.08s ease-out,
+      opacity 0.08s ease-out,
+      border-color 0.08s ease-out;
+    pointer-events: none;
+  }
+}
+
+.center-mic-zone .big-mic-btn.is-recording {
+  box-shadow: 0 14px calc(28px + var(--mic-level, 0) * 26px)
+    rgba(140, 0, 21, calc(0.36 + var(--mic-level, 0) * 0.38));
+}

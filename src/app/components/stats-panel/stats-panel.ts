@@ -110,44 +110,51 @@ export class StatsPanelComponent {
       if (r.supervisorMatchStatus !== 'matched') continue;
       counts.set(r.supervisorTienda, (counts.get(r.supervisorTienda) ?? 0) + 1);
     }
-    const max = Math.max(...Array.from(counts.values()), 1);
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([label, count]) => ({
-        label,
-        count,
-        percent: Math.round((count / max) * 100),
-      }));
+    return this.mapCountsToRows(counts);
   });
+
+  /** Top 6 de regionales con mayor volumen de reportes registrados. */
+  protected readonly topRegionals = computed<BreakdownRow[]>(() =>
+    this.buildFieldBreakdown((r) => r.regional),
+  );
+
+  /** Top 6 de segmentos comerciales con mayor volumen de reportes. */
+  protected readonly topSegments = computed<BreakdownRow[]>(() =>
+    this.buildFieldBreakdown((r) => r.segmento),
+  );
+
+  /** Distribución de reportes según quién reportó la novedad (`Usuarios`). */
+  protected readonly topReporters = computed<BreakdownRow[]>(() =>
+    this.buildFieldBreakdown((r) =>
+      r.reportadoPor && r.reportadoPor !== 'Sin usuario asignado' ? r.reportadoPor : undefined,
+    ),
+  );
 
   /** Top 6 de ciudades con más reportes registrados. */
-  protected readonly topCities = computed<BreakdownRow[]>(() => {
-    const counts = new Map<string, number>();
-    for (const r of this.reportHistory.reports()) {
-      const city = (r.ciudad || '').trim();
-      if (!city) continue;
-      counts.set(city, (counts.get(city) ?? 0) + 1);
-    }
-    const max = Math.max(...Array.from(counts.values()), 1);
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
-      .map(([label, count]) => ({
-        label,
-        count,
-        percent: Math.round((count / max) * 100),
-      }));
-  });
+  protected readonly topCities = computed<BreakdownRow[]>(() =>
+    this.buildFieldBreakdown((r) => r.ciudad),
+  );
 
   /** Distribución de reportes por tipo de operador (Propia, Cine Colombia, etc.). */
-  protected readonly topOperators = computed<BreakdownRow[]>(() => {
+  protected readonly topOperators = computed<BreakdownRow[]>(() =>
+    this.buildFieldBreakdown((r) => r.operador),
+  );
+
+  /** Agrupa valores no vacíos de un campo textual en un ranking Top 6 normalizado al máximo. */
+  private buildFieldBreakdown(
+    selector: (report: ReturnType<ReportHistoryService['reports']>[number]) => string | undefined,
+  ): BreakdownRow[] {
     const counts = new Map<string, number>();
     for (const r of this.reportHistory.reports()) {
-      const operator = (r.operador || '').trim();
-      if (!operator) continue;
-      counts.set(operator, (counts.get(operator) ?? 0) + 1);
+      const value = (selector(r) || '').trim();
+      if (!value) continue;
+      counts.set(value, (counts.get(value) ?? 0) + 1);
     }
+    return this.mapCountsToRows(counts);
+  }
+
+  /** Ordena descendentemente conteos por etiqueta y calcula porcentajes relativos [0..100]. */
+  private mapCountsToRows(counts: Map<string, number>): BreakdownRow[] {
     const max = Math.max(...Array.from(counts.values()), 1);
     return Array.from(counts.entries())
       .sort((a, b) => b[1] - a[1])
@@ -157,7 +164,7 @@ export class StatsPanelComponent {
         count,
         percent: Math.round((count / max) * 100),
       }));
-  });
+  }
 
   /** Consulta de nuevo la pestaña `Registro` en Google Sheets para recalcular todos los KPI. */
   protected async refreshFromRegistro(): Promise<void> {

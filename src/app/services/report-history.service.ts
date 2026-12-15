@@ -9,9 +9,10 @@ import {
   isNoStoreMentioned,
 } from '../utils/formatters';
 import { SheetsService } from './sheets.service';
+import { UserSessionService } from './user-session.service';
 
 /** Clave de persistencia local para el historial y cola offline de reportes. */
-const REPORTS_STORAGE_KEY = 'jv_sost_reports_v6';
+const REPORTS_STORAGE_KEY = 'jv_sost_reports_v7';
 
 /**
  * Gestiona el historial reactivo de reportes (`Registro`), su sincronización bidireccional
@@ -20,6 +21,7 @@ const REPORTS_STORAGE_KEY = 'jv_sost_reports_v6';
 @Injectable({ providedIn: 'root' })
 export class ReportHistoryService {
   private readonly sheetsService = inject(SheetsService);
+  private readonly userSession = inject(UserSessionService);
 
   private readonly _reports = signal<SustainabilityReport[]>(this.loadReports());
   private readonly _selectedReportId = signal<string | null>(
@@ -72,12 +74,15 @@ export class ReportHistoryService {
     audioFileName: string;
     audioDurationSeconds?: number;
     modelUsed: string;
+    reportedBy?: string;
+    reportedByRole?: string;
     isDemo?: boolean;
   }): Promise<SustainabilityReport> {
     const now = new Date();
     const id = generateReportId(now, this._reports());
     const fecha = formatFechaProcafecol(now);
     const lookup = this.sheetsService.lookupSupervisor(params.analysis.tienda);
+    const activeUser = this.userSession.selectedUser();
 
     const resolvedStore =
       lookup.status === 'matched' && lookup.matchedSheetStoreName
@@ -91,10 +96,16 @@ export class ReportHistoryService {
       resumen: params.analysis.resumen,
       siguientesPasos: params.analysis.siguientesPasos,
       tienda: resolvedStore,
+      reportadoPor: params.reportedBy ?? activeUser?.nombre ?? 'Sin usuario asignado',
+      reportadoPorCargo: params.reportedByRole ?? activeUser?.cargo,
       supervisorTienda: lookup.supervisorTienda,
       supervisorMatchStatus: lookup.status,
       matchedSheetStoreName: lookup.matchedSheetStoreName,
+      ceco: lookup.ceco,
       ciudad: lookup.ciudad,
+      regional: lookup.regional,
+      segmento: lookup.segmento,
+      formato: lookup.formato,
       correo: lookup.correo,
       gerente: lookup.gerente,
       operador: lookup.operador,
@@ -168,20 +179,45 @@ export class ReportHistoryService {
         mergedMap.set(local.id, local);
       }
       for (const remote of remoteReports) {
-        if (!mergedMap.has(remote.id)) {
-          // Enriquece filas históricas de Registro usando el maestro Supervisores si faltan columnas nuevas.
-          const lookup =
-            !remote.ciudad || !remote.correo || !remote.gerente || !remote.operador
-              ? this.sheetsService.lookupSupervisor(remote.tienda)
-              : null;
-          mergedMap.set(remote.id, {
-            ...remote,
-            ciudad: remote.ciudad || lookup?.ciudad,
-            correo: remote.correo || lookup?.correo,
-            gerente: remote.gerente || lookup?.gerente,
-            operador: remote.operador || lookup?.operador,
-          });
+        const existingLocal = mergedMap.get(remote.id);
+        if (existingLocal) {
+          if (!existingLocal.isDemo) {
+            mergedMap.set(remote.id, {
+              ...remote,
+              ...existingLocal,
+              sheetsSyncStatus: 'synced',
+              sheetsSyncError: undefined,
+            });
+          }
+          continue;
         }
+
+        // Enriquece filas históricas o incompletas de Registro usando Supervisores y Usuarios.
+        const needsStoreEnrich =
+          !remote.ceco ||
+          !remote.ciudad ||
+          !remote.regional ||
+          !remote.segmento ||
+          !remote.formato ||
+          !remote.correo ||
+          !remote.gerente ||
+          !remote.operador;
+        const lookup = needsStoreEnrich
+          ? this.sheetsService.lookupSupervisor(remote.tienda)
+          : null;
+        mergedMap.set(remote.id, {
+          ...remote,
+          reportadoPorCargo:
+            remote.reportadoPorCargo || this.userSession.findCargoByName(remote.reportadoPor),
+          ceco: remote.ceco || lookup?.ceco,
+          ciudad: remote.ciudad || lookup?.ciudad,
+          regional: remote.regional || lookup?.regional,
+          segmento: remote.segmento || lookup?.segmento,
+          formato: remote.formato || lookup?.formato,
+          correo: remote.correo || lookup?.correo,
+          gerente: remote.gerente || lookup?.gerente,
+          operador: remote.operador || lookup?.operador,
+        });
       }
 
       const merged = Array.from(mergedMap.values());
@@ -230,10 +266,16 @@ export class ReportHistoryService {
           lookup.status === 'matched' && lookup.matchedSheetStoreName
             ? lookup.matchedSheetStoreName
             : report.tienda,
+        reportadoPorCargo:
+          report.reportadoPorCargo || this.userSession.findCargoByName(report.reportadoPor),
         supervisorTienda: lookup.supervisorTienda,
         supervisorMatchStatus: lookup.status,
         matchedSheetStoreName: lookup.matchedSheetStoreName,
+        ceco: lookup.ceco || report.ceco,
         ciudad: lookup.ciudad || report.ciudad,
+        regional: lookup.regional || report.regional,
+        segmento: lookup.segmento || report.segmento,
+        formato: lookup.formato || report.formato,
         correo: lookup.correo || report.correo,
         gerente: lookup.gerente || report.gerente,
         operador: lookup.operador || report.operador,
@@ -313,20 +355,24 @@ export class ReportHistoryService {
     }
   }
 
-  /** Descarga el historial completo como CSV compatible con Excel (UTF-8 con BOM). */
+  /** Descarga el historial completo como CSV compatible con Excel (UTF-8 con BOM, 15 columnas `A:O`). */
   exportAsCsv(): void {
     const headers = [
       'ID',
       'FECHA',
-      'TRANCRIPCION',
-      'RESUMEN DE LA TRANSCRIPCION',
-      'SIGUIENTES PASOS',
-      'TIENDA',
-      'SUPERVISOR TIENDA',
+      'TRANSCRIPCIÓN',
+      'PUNTO OPERATIVO',
+      'QUIÉN REPORTA LA NOVEDAD',
+      'RESUMEN DE LA TRANSCRIPCIÓN',
+      'PASOS SUGERIDOS (IA)',
+      'CENTRO DE COSTO',
       'CIUDAD',
-      'CORREO',
+      'REGIONAL',
+      'SEGMENTO',
+      'FORMATO',
+      'SUPERVISOR',
       'GERENTE',
-      'OPERADOR',
+      'CORREO TIENDA',
     ];
 
     const escapeCsv = (value: string): string => `"${value.replace(/"/g, '""')}"`;
@@ -338,14 +384,18 @@ export class ReportHistoryService {
           r.id,
           r.fecha,
           r.transcripcion,
+          r.tienda,
+          r.reportadoPor || '',
           r.resumen,
           r.siguientesPasos.map((s, idx) => `${idx + 1}. ${s}`).join('\n'),
-          r.tienda,
-          r.supervisorTienda,
+          r.ceco || '',
           r.ciudad || '',
-          r.correo || '',
+          r.regional || '',
+          r.segmento || '',
+          r.formato || '',
+          r.supervisorTienda,
           r.gerente || '',
-          r.operador || '',
+          r.correo || '',
         ]
           .map(escapeCsv)
           .join(','),
