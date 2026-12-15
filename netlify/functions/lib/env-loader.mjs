@@ -93,6 +93,7 @@ export function loadServerEnv(rootDir = process.cwd()) {
     googleSheetsId: getVar('GOOGLE_SHEETS_ID'),
     supervisorsSheetName: getVar('GOOGLE_SHEETS_SUPERVISORS_TAB', 'Supervisores'),
     registroSheetName: getVar('GOOGLE_SHEETS_REGISTRO_TAB', 'Registro'),
+    usersSheetName: getVar('GOOGLE_SHEETS_USERS_TAB', 'Usuarios'),
     serviceAccountEmail: clientEmail,
     serviceAccountPrivateKey: privateKey,
     serviceAccountSource: envJsonCreds
