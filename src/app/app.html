@@ -60,15 +60,47 @@
         </button>
       </nav>
 
-      <!-- Chip de conectividad: confirma Gemini API + Cuenta de Servicio activas en el servidor -->
+      <!-- Chip de sesión activa en la barra roja + estado de conectividad -->
       <div class="topbar-actions">
+        <button
+          type="button"
+          class="user-chip-btn"
+          [class.is-unassigned]="!userSession.hasActiveUser()"
+          (click)="toggleUserPicker()"
+          aria-label="Seleccionar persona con sesión iniciada"
+        >
+          <span class="user-chip-avatar" aria-hidden="true">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+            >
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </span>
+          <span class="user-chip-text">
+            @if (userSession.selectedUser(); as active) {
+              <span class="user-chip-hello">Hola, <strong>{{ active.nombre }}</strong></span>
+              <span class="user-chip-role">{{ active.cargo }}</span>
+            } @else {
+              <span class="user-chip-hello"><strong>Elegir usuario</strong></span>
+              <span class="user-chip-role">Iniciar sesión</span>
+            }
+          </span>
+          <span class="user-chip-caret" aria-hidden="true">▾</span>
+        </button>
+
         <span
           class="status-dot-chip"
           [class.ok]="configService.hasGeminiKey() && configService.hasSheetsConfig()"
           [title]="configService.hasGeminiKey() && configService.hasSheetsConfig() ? 'Gemini y Cuenta de Servicio activos' : 'Inicia con npm start o verifica variables en Netlify'"
         >
           <span class="dot"></span>
-          <span>{{ configService.hasGeminiKey() && configService.hasSheetsConfig() ? 'Activo' : 'Pendiente' }}</span>
+          <span class="hide-xs">{{ configService.hasGeminiKey() && configService.hasSheetsConfig() ? 'Activo' : 'Pendiente' }}</span>
         </span>
       </div>
     </div>
@@ -147,4 +179,75 @@
       <span>Tiendas</span>
     </button>
   </nav>
+
+  <!-- Ventana emergente para elegir rápidamente la persona con sesión iniciada -->
+  @if (userPickerOpen()) {
+    <div
+      class="modal-backdrop modal-backdrop--center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="user-picker-title"
+      (click)="closeUserPicker()"
+    >
+      <article class="modal-panel jv-user-modal" (click)="$event.stopPropagation()">
+        <header class="jv-card-header jv-modal-header">
+          <div>
+            <span class="badge badge-red">Google Sheets · Pestaña Usuarios</span>
+            <h2 id="user-picker-title" class="section-heading">¿Quién reporta hoy?</h2>
+          </div>
+          <div class="header-actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              [disabled]="userSession.loading()"
+              (click)="refreshUsers()"
+            >
+              Actualizar
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              (click)="closeUserPicker()"
+              aria-label="Cerrar selector de usuario"
+            >
+              ✕
+            </button>
+          </div>
+        </header>
+
+        <div class="jv-card-body">
+          @if (userSession.error(); as uErr) {
+            <div class="alert alert-error">{{ uErr }}</div>
+          }
+
+          @if (userSession.users().length > 0) {
+            <div class="jv-user-list">
+              @for (u of userSession.users(); track u.nombre) {
+                <button
+                  type="button"
+                  class="jv-user-option"
+                  [class.is-selected]="userSession.selectedUser()?.nombre === u.nombre"
+                  (click)="selectSessionUser(u)"
+                >
+                  <div class="jv-user-option-info">
+                    <strong>{{ u.nombre }}</strong>
+                    <span>{{ u.cargo }}</span>
+                  </div>
+                  @if (userSession.selectedUser()?.nombre === u.nombre) {
+                    <span class="badge badge-green">Activo ✓</span>
+                  } @else {
+                    <span class="badge badge-neutral">Elegir</span>
+                  }
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="empty-state">
+              <p>No hay usuarios cargados desde la pestaña <strong>Usuarios</strong>.</p>
+            </div>
+          }
+        </div>
+      </article>
+    </div>
+  }
 </div>
