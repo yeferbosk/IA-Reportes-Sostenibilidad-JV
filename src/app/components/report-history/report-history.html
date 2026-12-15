@@ -60,7 +60,7 @@
         type="search"
         [ngModel]="searchQuery()"
         (ngModelChange)="searchQuery.set($event)"
-        placeholder="Buscar por ID, tienda, ciudad, supervisor, gerente u operador..."
+        placeholder="Buscar por ID, punto operativo, CECO, regional, quién reporta o supervisor..."
       />
 
       <div class="filter-pills">
@@ -132,23 +132,47 @@
 
             <div class="row-meta">
               <div>
-                <span class="meta-label">Tienda:</span>
+                <span class="meta-label">Punto operativo:</span>
                 <strong>{{ item.tienda }}</strong>
               </div>
+              @if (item.reportadoPor) {
+                <div>
+                  <span class="meta-label">Reporta:</span>
+                  <strong>{{ item.reportadoPor }}</strong>
+                </div>
+              }
               <div>
                 <span class="meta-label">Supervisor:</span>
                 <strong>{{ item.supervisorTienda }}</strong>
               </div>
+              @if (item.ceco) {
+                <div>
+                  <span class="meta-label">CECO:</span>
+                  <strong class="mono">{{ item.ceco }}</strong>
+                </div>
+              }
               @if (item.ciudad) {
                 <div>
                   <span class="meta-label">Ciudad:</span>
                   <strong>{{ item.ciudad }}</strong>
                 </div>
               }
-              @if (item.operador) {
+              @if (item.regional) {
                 <div>
-                  <span class="meta-label">Operador:</span>
-                  <strong>{{ item.operador }}</strong>
+                  <span class="meta-label">Regional:</span>
+                  <strong>{{ item.regional }}</strong>
+                </div>
+              }
+              @if (item.segmento) {
+                <div>
+                  <span class="meta-label">Segmento:</span>
+                  <strong>{{ item.segmento }}</strong>
+                </div>
+              }
+              @if (item.formato) {
+                <div>
+                  <span class="meta-label">Formato:</span>
+                  <strong>{{ item.formato }}</strong>
                 </div>
               }
               @if (item.gerente) {
@@ -159,7 +183,7 @@
               }
               @if (item.correo) {
                 <div>
-                  <span class="meta-label">Correo:</span>
+                  <span class="meta-label">Correo tienda:</span>
                   <strong class="mail-wrap">{{ item.correo }}</strong>
                 </div>
               }
@@ -214,9 +238,6 @@
               Guardar en Sheets
             </button>
           }
-          <button type="button" class="btn btn-secondary btn-sm" (click)="copyJson(report)">
-            {{ copiedField() === 'json' ? '¡JSON copiado!' : 'Copiar JSON' }}
-          </button>
           <button
             type="button"
             class="btn btn-ghost btn-sm"
@@ -243,12 +264,21 @@
             <strong class="mono">{{ report.fecha }}</strong>
           </div>
           <div class="jv-kv-box is-highlight">
-            <span class="field-caption">TIENDA</span>
+            <span class="field-caption">PUNTO OPERATIVO</span>
             <strong>{{ report.tienda }}</strong>
           </div>
           <div class="jv-kv-box is-highlight">
             <div class="row-top">
-              <span class="field-caption">SUPERVISOR TIENDA</span>
+              <span class="field-caption">QUIÉN REPORTA LA NOVEDAD</span>
+              @if (report.reportadoPorCargo) {
+                <span class="badge badge-neutral">{{ report.reportadoPorCargo }}</span>
+              }
+            </div>
+            <strong>{{ report.reportadoPor || 'Sin usuario asignado' }}</strong>
+          </div>
+          <div class="jv-kv-box is-highlight">
+            <div class="row-top">
+              <span class="field-caption">SUPERVISOR</span>
               @if (report.supervisorMatchStatus === 'matched') {
                 <span class="badge badge-green">Supervisores ✓</span>
               }
@@ -264,22 +294,38 @@
             }
           </div>
 
-          @if (report.ciudad || report.operador || report.gerente || report.correo) {
-            <div class="jv-kv-box">
-              <span class="field-caption">CIUDAD</span>
-              <strong>{{ report.ciudad || '—' }}</strong>
-            </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">CENTRO DE COSTO (CECO)</span>
+            <strong class="mono">{{ report.ceco || '—' }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">CIUDAD</span>
+            <strong>{{ report.ciudad || '—' }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">REGIONAL</span>
+            <strong>{{ report.regional || '—' }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">SEGMENTO</span>
+            <strong>{{ report.segmento || '—' }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">FORMATO</span>
+            <strong>{{ report.formato || '—' }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">GERENTE</span>
+            <strong>{{ report.gerente || '—' }}</strong>
+          </div>
+          <div class="jv-kv-box">
+            <span class="field-caption">CORREO TIENDA</span>
+            <strong class="mail-wrap">{{ report.correo || '—' }}</strong>
+          </div>
+          @if (report.operador) {
             <div class="jv-kv-box">
               <span class="field-caption">OPERADOR</span>
-              <strong>{{ report.operador || '—' }}</strong>
-            </div>
-            <div class="jv-kv-box">
-              <span class="field-caption">GERENTE</span>
-              <strong>{{ report.gerente || '—' }}</strong>
-            </div>
-            <div class="jv-kv-box">
-              <span class="field-caption">CORREO TIENDA</span>
-              <strong class="mail-wrap">{{ report.correo || '—' }}</strong>
+              <strong>{{ report.operador }}</strong>
             </div>
           }
         </div>
@@ -290,7 +336,7 @@
         </div>
 
         <div class="jv-section-block">
-          <h3>Siguientes pasos</h3>
+          <h3>Pasos sugeridos (IA)</h3>
           <ol class="jv-steps-list">
             @for (step of report.siguientesPasos; track $index) {
               <li>
