@@ -7,6 +7,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ReportHistoryService } from '../../services/report-history.service';
 import { SheetsService } from '../../services/sheets.service';
+import { UserSessionService } from '../../services/user-session.service';
 import { ReportHistoryComponent } from './report-history';
 
 describe('ReportHistoryComponent', () => {
@@ -18,13 +19,16 @@ describe('ReportHistoryComponent', () => {
     }).compileComponents();
   });
 
-  it('opens a popup modal with full store metadata when clicking a report card', async () => {
+  it('opens a popup modal with full 15-col metadata and active user when clicking a report card', async () => {
     const sheets = TestBed.inject(SheetsService);
     const history = TestBed.inject(ReportHistoryService);
+    const session = TestBed.inject(UserSessionService);
+
+    session.selectUser({ nombre: 'Yeferson Alejandro Acosta Millan', cargo: 'Supervisor' });
 
     sheets.importLocalCsv(
-      'TIENDA,SUPERVISOR,CIUDAD,CORREO,GERENTE,OPERADOR\n' +
-        'CINECO MOLINOS MEDELLIN,Erick Gutierrez,Medellín,mmolinos@cinecolombia.com,Diego Muñoz,Cine Colombia\n',
+      'CECO,TIENDA,CIUDAD,Regional,SEGMENTO,FORMATO ICG,SUPERVISOR,GERENTE,CORREO,OPERADOR\n' +
+        '4122001,CINECO MOLINOS MEDELLIN,Medellín,Antioquia/ Santander,ENTRETENIMIENTO,BARRA,Erick Gutierrez,Diego Muñoz,mmolinos@cinecolombia.com,Cine Colombia\n',
       'test.csv',
     );
     const created = await history.createDemoReport(true);
@@ -42,8 +46,14 @@ describe('ReportHistoryComponent', () => {
 
     const modal = host.querySelector<HTMLElement>('.modal-panel');
     expect(modal).toBeTruthy();
+    expect(modal!.textContent).not.toContain('Copiar JSON');
     expect(modal!.textContent).toContain(created.id);
     expect(modal!.textContent).toContain('CINECO MOLINOS MEDELLIN');
+    expect(modal!.textContent).toContain('Yeferson Alejandro Acosta Millan');
+    expect(modal!.textContent).toContain('4122001');
+    expect(modal!.textContent).toContain('Antioquia/ Santander');
+    expect(modal!.textContent).toContain('ENTRETENIMIENTO');
+    expect(modal!.textContent).toContain('BARRA');
     expect(modal!.textContent).toContain('Erick Gutierrez');
     expect(modal!.textContent).toContain('Medellín');
     expect(modal!.textContent).toContain('Cine Colombia');

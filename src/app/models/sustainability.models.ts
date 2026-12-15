@@ -17,25 +17,42 @@ export type SheetsSyncStatus = 'synced' | 'pending' | 'error';
 /** Nivel de prioridad sugerido por Gemini para la atención del reporte en Sostenibilidad. */
 export type SustainabilityPriority = 'Alta' | 'Media' | 'Baja';
 
-/** Fila normalizada proveniente de la pestaña `Supervisores` (`TIENDA`, `SUPERVISOR`, `CIUDAD`, `CORREO`, `GERENTE`, `OPERADOR`). */
+/** Fila normalizada proveniente de la pestaña `Usuarios` (`NOMBRE`, `CARGO`). */
+export interface ReportUser {
+  nombre: string;
+  cargo: string;
+}
+
+/**
+ * Fila normalizada proveniente de la pestaña `Supervisores`
+ * (`CECO`, `TIENDA`, `CIUDAD`, `Regional`, `SEGMENTO`, `FORMATO ICG`, `SUPERVISOR`, `GERENTE`, `CORREO`, `OPERADOR`).
+ */
 export interface StoreSupervisorEntry {
+  ceco: string;
   tienda: string;
-  supervisor: string;
   ciudad: string;
-  correo: string;
+  regional: string;
+  segmento: string;
+  formato: string;
+  supervisor: string;
   gerente: string;
+  correo: string;
   operador: string;
   /** Nombre preprocesado sin prefijos (`TJV`/`TVJ`) ni tildes para emparejamiento difuso. */
   normalizedTienda: string;
 }
 
-/** Resultado del algoritmo de búsqueda de supervisor y metadatos de tienda en el directorio. */
+/** Resultado del algoritmo de búsqueda de supervisor y metadatos del punto operativo. */
 export interface SupervisorLookupResult {
   supervisorTienda: string;
   status: SupervisorMatchStatus;
   matchedSheetStoreName?: string;
   matchConfidence?: number;
+  ceco?: string;
   ciudad?: string;
+  regional?: string;
+  segmento?: string;
+  formato?: string;
   correo?: string;
   gerente?: string;
   operador?: string;
@@ -63,7 +80,7 @@ export interface GeminiAudioAnalysisPayload {
   prioridad: SustainabilityPriority;
 }
 
-/** Ficha completa de un reporte de Sostenibilidad Procafecol almacenada en `Registro` y caché local. */
+/** Ficha completa de un reporte de Sostenibilidad Procafecol almacenada en `Registro` (`A:O`) y caché local. */
 export interface SustainabilityReport {
   /** Identificador único secuencial por día, ej. `JV-SOST-20261210-001`. */
   id: string;
@@ -72,11 +89,21 @@ export interface SustainabilityReport {
   transcripcion: string;
   resumen: string;
   siguientesPasos: string[];
+  /** Punto operativo (`PUNTO OPERATIVO` en `Registro`) o `Sin tienda mencionada`. */
   tienda: string;
+  /** Nombre completo de quien reporta la novedad según la pestaña `Usuarios`. */
+  reportadoPor?: string;
+  /** Cargo asociado en `Usuarios` de quien reportó la novedad. */
+  reportadoPorCargo?: string;
   supervisorTienda: string;
   supervisorMatchStatus: SupervisorMatchStatus;
   matchedSheetStoreName?: string;
+  /** Centro de costo (`CENTRO DE COSTO` en `Registro` / `CECO` en `Supervisores`). */
+  ceco?: string;
   ciudad?: string;
+  regional?: string;
+  segmento?: string;
+  formato?: string;
   correo?: string;
   gerente?: string;
   operador?: string;

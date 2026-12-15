@@ -243,7 +243,25 @@ function computeStoreSimilarity(queryNorm, candidateNorm) {
   return Math.max(jaccard * 0.92, editRatio);
 }
 
-/** Resuelve el supervisor correspondiente a una tienda dentro de la pestaña `Supervisores`. */
+/** Construye una respuesta de emparejamiento exitoso incluyendo todos los metadatos del punto operativo. */
+function buildMatchedLookup(entry, confidence) {
+  return {
+    supervisorTienda: entry.supervisor,
+    status: 'matched',
+    matchedSheetStoreName: entry.tienda,
+    matchConfidence: confidence,
+    ceco: entry.ceco || undefined,
+    ciudad: entry.ciudad || undefined,
+    regional: entry.regional || undefined,
+    segmento: entry.segmento || undefined,
+    formato: entry.formato || undefined,
+    correo: entry.correo || undefined,
+    gerente: entry.gerente || undefined,
+    operador: entry.operador || undefined,
+  };
+}
+
+/** Resuelve el supervisor y metadatos operativos correspondientes en `Supervisores` (por nombre o CECO). */
 export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsConfigured) {
   if (isNoStoreMentioned(mentionedStore)) {
     return {
@@ -261,6 +279,16 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
     };
   }
 
+  const cecoMatch = String(mentionedStore ?? '').match(/\b(\d{5,10})\b/);
+  if (cecoMatch?.[1]) {
+    const byCeco = directory.find(
+      (entry) => entry.ceco && entry.ceco.trim() === cecoMatch[1],
+    );
+    if (byCeco) {
+      return buildMatchedLookup(byCeco, 1);
+    }
+  }
+
   const rawQuery = normalizeStoreText(mentionedStore, false);
   const strippedQuery = normalizeStoreText(mentionedStore, true);
 
@@ -272,16 +300,7 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
     const strippedCandidate = entry.normalizedTienda || normalizeStoreText(entry.tienda, true);
 
     if (rawQuery === rawCandidate || (strippedQuery && strippedQuery === strippedCandidate)) {
-      return {
-        supervisorTienda: entry.supervisor,
-        status: 'matched',
-        matchedSheetStoreName: entry.tienda,
-        matchConfidence: 1,
-        ciudad: entry.ciudad || undefined,
-        correo: entry.correo || undefined,
-        gerente: entry.gerente || undefined,
-        operador: entry.operador || undefined,
-      };
+      return buildMatchedLookup(entry, 1);
     }
 
     const score = Math.max(
@@ -296,16 +315,7 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
   }
 
   if (bestEntry && bestScore >= 0.68) {
-    return {
-      supervisorTienda: bestEntry.supervisor,
-      status: 'matched',
-      matchedSheetStoreName: bestEntry.tienda,
-      matchConfidence: Number(bestScore.toFixed(2)),
-      ciudad: bestEntry.ciudad || undefined,
-      correo: bestEntry.correo || undefined,
-      gerente: bestEntry.gerente || undefined,
-      operador: bestEntry.operador || undefined,
-    };
+    return buildMatchedLookup(bestEntry, Number(bestScore.toFixed(2)));
   }
 
   return {
@@ -314,7 +324,10 @@ export function lookupSupervisorInDirectory(mentionedStore, directory, isSheetsC
   };
 }
 
-/** Convierte la matriz de valores de `Supervisores` (`A:F`) en entradas limpias y deduplicadas. */
+/**
+ * Convierte la matriz de `Supervisores` (`A:J`: `CECO`, `TIENDA`, `CIUDAD`, `Regional`,
+ * `SEGMENTO`, `FORMATO ICG`, `SUPERVISOR`, `GERENTE`, `CORREO`, `OPERADOR`) en entradas limpias.
+ */
 export function mapRowsToStoreSupervisors(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
 
@@ -322,42 +335,72 @@ export function mapRowsToStoreSupervisors(rows) {
   const findOptHeader = (candidates) =>
     firstRow.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
 
-  const detectedTiendaIdx = findOptHeader(['tienda', 'sede', 'punto', 'store']);
-  const detectedSupervisorIdx = findOptHeader(['supervisor', 'responsable', 'lider']);
+  const detectedCecoIdx = findOptHeader(['ceco', 'centro de costo', 'centro costo']);
+  const detectedTiendaIdx = findOptHeader([
+    'tienda',
+    'punto operativo',
+    'sede',
+    'punto',
+    'store',
+  ]);
   const detectedCiudadIdx = findOptHeader(['ciudad', 'city', 'municipio']);
-  const detectedCorreoIdx = findOptHeader(['correo', 'email', 'mail']);
+  const detectedRegionalIdx = findOptHeader(['regional', 'region']);
+  const detectedSegmentoIdx = findOptHeader(['segmento', 'segment']);
+  const detectedFormatoIdx = findOptHeader(['formato icg', 'formato', 'format']);
+  const detectedSupervisorIdx = findOptHeader(['supervisor', 'responsable', 'lider']);
   const detectedGerenteIdx = findOptHeader(['gerente', 'manager', 'jefe']);
+  const detectedCorreoIdx = findOptHeader(['correo', 'email', 'mail']);
   const detectedOperadorIdx = findOptHeader(['operador', 'operator', 'franquicia']);
 
-  let tiendaCol = 0;
-  let supervisorCol = 1;
+  const hasHeader =
+    detectedCecoIdx !== -1 || detectedTiendaIdx !== -1 || detectedSupervisorIdx !== -1;
+
+  let cecoCol = 0;
+  let tiendaCol = 1;
   let ciudadCol = 2;
-  let correoCol = 3;
-  let gerenteCol = 4;
-  let operadorCol = 5;
+  let regionalCol = 3;
+  let segmentoCol = 4;
+  let formatoCol = 5;
+  let supervisorCol = 6;
+  let gerenteCol = 7;
+  let correoCol = 8;
+  let operadorCol = 9;
   let startIndex = 0;
 
-  if (detectedTiendaIdx !== -1 || detectedSupervisorIdx !== -1) {
-    tiendaCol = detectedTiendaIdx !== -1 ? detectedTiendaIdx : 0;
-    supervisorCol = detectedSupervisorIdx !== -1 ? detectedSupervisorIdx : tiendaCol === 0 ? 1 : 0;
-    ciudadCol = detectedCiudadIdx !== -1 ? detectedCiudadIdx : 2;
-    correoCol = detectedCorreoIdx !== -1 ? detectedCorreoIdx : 3;
-    gerenteCol = detectedGerenteIdx !== -1 ? detectedGerenteIdx : 4;
-    operadorCol = detectedOperadorIdx !== -1 ? detectedOperadorIdx : 5;
+  if (hasHeader) {
     startIndex = 1;
+    tiendaCol = detectedTiendaIdx !== -1 ? detectedTiendaIdx : 1;
+    supervisorCol =
+      detectedSupervisorIdx !== -1 ? detectedSupervisorIdx : tiendaCol === 0 ? 1 : 6;
+    cecoCol = detectedCecoIdx;
+    ciudadCol = detectedCiudadIdx;
+    regionalCol = detectedRegionalIdx;
+    segmentoCol = detectedSegmentoIdx;
+    formatoCol = detectedFormatoIdx;
+    gerenteCol = detectedGerenteIdx;
+    correoCol = detectedCorreoIdx;
+    operadorCol = detectedOperadorIdx;
+  } else if (rows[0].length <= 6) {
+    cecoCol = -1;
+    tiendaCol = 0;
+    supervisorCol = 1;
+    ciudadCol = 2;
+    regionalCol = -1;
+    segmentoCol = -1;
+    formatoCol = -1;
+    correoCol = 3;
+    gerenteCol = 4;
+    operadorCol = 5;
   }
+
+  const readCell = (row, idx) => (idx >= 0 ? String(row[idx] ?? '').trim() : '');
 
   const entries = [];
   const seen = new Set();
 
   for (let i = startIndex; i < rows.length; i++) {
     const row = rows[i] || [];
-    const tienda = String(row[tiendaCol] ?? '').trim();
-    const supervisor = String(row[supervisorCol] ?? '').trim();
-    const ciudad = String(row[ciudadCol] ?? '').trim();
-    const correo = String(row[correoCol] ?? '').trim();
-    const gerente = String(row[gerenteCol] ?? '').trim();
-    const operador = String(row[operadorCol] ?? '').trim();
+    const tienda = readCell(row, tiendaCol);
     if (!tienda) continue;
 
     const dedupeKey = tienda.toLowerCase();
@@ -365,12 +408,16 @@ export function mapRowsToStoreSupervisors(rows) {
     seen.add(dedupeKey);
 
     entries.push({
+      ceco: readCell(row, cecoCol),
       tienda,
-      supervisor: supervisor || 'Sin supervisor registrado',
-      ciudad,
-      correo,
-      gerente,
-      operador,
+      ciudad: readCell(row, ciudadCol),
+      regional: readCell(row, regionalCol),
+      segmento: readCell(row, segmentoCol),
+      formato: readCell(row, formatoCol),
+      supervisor: readCell(row, supervisorCol) || 'Sin supervisor registrado',
+      gerente: readCell(row, gerenteCol),
+      correo: readCell(row, correoCol),
+      operador: readCell(row, operadorCol),
       normalizedTienda: normalizeStoreText(tienda, true),
     });
   }
@@ -378,7 +425,45 @@ export function mapRowsToStoreSupervisors(rows) {
   return entries;
 }
 
-/** Divide la columna `SIGUIENTES PASOS` en elementos individuales ordenados. */
+/** Convierte la matriz de `Usuarios` (`A:B`: `NOMBRE`, `CARGO`) en lista limpia de perfiles. */
+export function mapRowsToUsers(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+
+  const firstRow = rows[0].map(normalizeHeader);
+  const findOptHeader = (candidates) =>
+    firstRow.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
+
+  const nombreIdx = findOptHeader(['nombre', 'usuario', 'persona', 'name']);
+  const cargoIdx = findOptHeader(['cargo', 'rol', 'role', 'puesto']);
+  const hasHeader = nombreIdx !== -1 || cargoIdx !== -1;
+
+  const nombreCol = nombreIdx !== -1 ? nombreIdx : 0;
+  const cargoCol = cargoIdx !== -1 ? cargoIdx : 1;
+  const startIndex = hasHeader ? 1 : 0;
+
+  const users = [];
+  const seen = new Set();
+
+  for (let i = startIndex; i < rows.length; i++) {
+    const row = rows[i] || [];
+    const nombre = String(row[nombreCol] ?? '').trim();
+    const cargo = String(row[cargoCol] ?? '').trim();
+    if (!nombre) continue;
+
+    const dedupeKey = nombre.toLowerCase();
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    users.push({
+      nombre,
+      cargo: cargo || 'Equipo Sostenibilidad',
+    });
+  }
+
+  return users;
+}
+
+/** Divide la columna `PASOS SUGERIDOS (IA)` en elementos individuales ordenados. */
 function splitSiguientesPasosText(raw) {
   const clean = String(raw ?? '').trim();
   if (!clean) return [];
@@ -394,49 +479,68 @@ function splitSiguientesPasosText(raw) {
     .filter(Boolean);
 }
 
-/** Transforma las filas de `Registro` de Google Sheets en objetos `SustainabilityReport` (orden reciente primero). */
+/**
+ * Transforma las filas de `Registro` (`A:O`) en objetos `SustainabilityReport` (orden reciente primero),
+ * soportando también filas históricas del formato anterior.
+ */
 export function mapRowsToRegistroReports(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return [];
 
   const headers = rows[0].map(normalizeHeader);
   const hasHeader =
     headers.some((h) => h === 'id' || h.includes('fecha') || h.includes('tran')) ||
-    headers.some((h) => h.includes('tienda'));
+    headers.some((h) => h.includes('punto operativo') || h.includes('tienda'));
 
-  const findCol = (candidates, fallback) => {
+  const findCol = (predicate, fallback) => {
     if (!hasHeader) return fallback;
-    const idx = headers.findIndex((h) => candidates.some((c) => h === c || h.includes(c)));
-    return idx !== -1 ? idx : fallback;
+    const idx = headers.findIndex(predicate);
+    return idx !== -1 ? idx : -1;
   };
+  const matchAny = (candidates) => (h) => candidates.some((c) => h === c || h.includes(c));
 
-  const idCol = findCol(['id'], 0);
-  const fechaCol = findCol(['fecha'], 1);
-  const transCol = findCol(['tran'], 2);
-  const resumenCol = findCol(['resumen'], 3);
-  const pasosCol = findCol(['siguientes', 'pasos'], 4);
-  const tiendaCol = findCol(['tienda'], 5);
-  const supCol = findCol(['supervisor'], 6);
-  const ciudadCol = findCol(['ciudad', 'city'], 7);
-  const correoCol = findCol(['correo', 'email', 'mail'], 8);
-  const gerenteCol = findCol(['gerente', 'manager'], 9);
-  const operadorCol = findCol(['operador', 'operator'], 10);
+  const idCol = findCol((h) => h === 'id', 0);
+  const fechaCol = findCol(matchAny(['fecha']), 1);
+  const transCol = findCol(
+    (h) => (h.startsWith('tran') || h === 'transcripcion' || h === 'trancripcion') && !h.includes('resumen'),
+    2,
+  );
+  const tiendaCol = findCol(matchAny(['punto operativo', 'tienda']), 3);
+  const reportadoCol = findCol(matchAny(['quien reporta', 'reportado por', 'usuario', 'reporta']), 4);
+  const resumenCol = findCol(matchAny(['resumen']), 5);
+  const pasosCol = findCol(matchAny(['pasos sugeridos', 'siguientes pasos', 'pasos', 'siguientes']), 6);
+  const cecoCol = findCol(matchAny(['centro de costo', 'ceco']), 7);
+  const ciudadCol = findCol(matchAny(['ciudad', 'city']), 8);
+  const regionalCol = findCol(matchAny(['regional', 'region']), 9);
+  const segmentoCol = findCol(matchAny(['segmento', 'segment']), 10);
+  const formatoCol = findCol(matchAny(['formato', 'formato icg']), 11);
+  const supCol = findCol(matchAny(['supervisor tienda', 'supervisor']), 12);
+  const gerenteCol = findCol(matchAny(['gerente', 'manager']), 13);
+  const correoCol = findCol(matchAny(['correo tienda', 'correo', 'email', 'mail']), 14);
+  const operadorCol = hasHeader ? findCol(matchAny(['operador', 'operator']), -1) : -1;
+
+  const readCell = (row, idx) => (idx >= 0 ? String(row[idx] ?? '').trim() : '');
 
   const startIndex = hasHeader ? 1 : 0;
   const reports = [];
 
   for (let i = startIndex; i < rows.length; i++) {
     const row = rows[i] || [];
-    const id = String(row[idCol] ?? '').trim();
-    const fecha = String(row[fechaCol] ?? '').trim();
-    const transcripcion = String(row[transCol] ?? '').trim();
-    const resumen = String(row[resumenCol] ?? '').trim();
-    const pasosRaw = String(row[pasosCol] ?? '').trim();
-    const tiendaRaw = String(row[tiendaCol] ?? '').trim();
-    const supervisorRaw = String(row[supCol] ?? '').trim();
-    const ciudad = String(row[ciudadCol] ?? '').trim() || undefined;
-    const correo = String(row[correoCol] ?? '').trim() || undefined;
-    const gerente = String(row[gerenteCol] ?? '').trim() || undefined;
-    const operador = String(row[operadorCol] ?? '').trim() || undefined;
+    const id = readCell(row, idCol);
+    const fecha = readCell(row, fechaCol);
+    const transcripcion = readCell(row, transCol);
+    const resumen = readCell(row, resumenCol);
+    const pasosRaw = readCell(row, pasosCol);
+    const tiendaRaw = readCell(row, tiendaCol);
+    const reportadoPor = readCell(row, reportadoCol) || undefined;
+    const ceco = readCell(row, cecoCol) || undefined;
+    const ciudad = readCell(row, ciudadCol) || undefined;
+    const regional = readCell(row, regionalCol) || undefined;
+    const segmento = readCell(row, segmentoCol) || undefined;
+    const formato = readCell(row, formatoCol) || undefined;
+    const supervisorRaw = readCell(row, supCol);
+    const gerente = readCell(row, gerenteCol) || undefined;
+    const correo = readCell(row, correoCol) || undefined;
+    const operador = readCell(row, operadorCol) || undefined;
 
     if (!id && !fecha && !transcripcion && !resumen) continue;
 
@@ -450,6 +554,7 @@ export function mapRowsToRegistroReports(rows) {
       resumen,
       siguientesPasos: splitSiguientesPasosText(pasosRaw),
       tienda,
+      reportadoPor,
       supervisorTienda:
         supervisorRaw || (noStore ? 'No aplica (sin tienda mencionada)' : 'Sin supervisor'),
       supervisorMatchStatus: noStore
@@ -459,7 +564,11 @@ export function mapRowsToRegistroReports(rows) {
             !supervisorRaw.toLowerCase().includes('pendiente')
           ? 'matched'
           : 'not-found-in-sheet',
+      ceco,
       ciudad,
+      regional,
+      segmento,
+      formato,
       correo,
       gerente,
       operador,
@@ -535,8 +644,8 @@ export async function readDirectoryAndRegistro(env) {
     );
   }
 
-  const supRange = `${env.supervisorsSheetName}!A:F`;
-  const regRange = `${env.registroSheetName}!A:K`;
+  const supRange = `${env.supervisorsSheetName}!A:J`;
+  const regRange = `${env.registroSheetName}!A:O`;
   const token = await tokenManager.getAccessToken(
     env.serviceAccountEmail,
     env.serviceAccountPrivateKey,
@@ -581,7 +690,11 @@ export async function readDirectoryAndRegistro(env) {
   return { directory, existingReports, sheetsWarning };
 }
 
-/** Inserta una nueva fila en la pestaña `Registro` respetando sus 11 columnas (`A:K`). */
+/**
+ * Inserta una nueva fila en la pestaña `Registro` respetando sus 15 columnas (`A:O`):
+ * `ID | FECHA | TRANSCRIPCIÓN | PUNTO OPERATIVO | QUIÉN REPORTA LA NOVEDAD | RESUMEN DE LA TRANSCRIPCIÓN |
+ * PASOS SUGERIDOS (IA) | CENTRO DE COSTO | CIUDAD | REGIONAL | SEGMENTO | FORMATO | SUPERVISOR | GERENTE | CORREO TIENDA`.
+ */
 export async function appendRegistroRow(env, report) {
   if (!env.googleSheetsId) {
     throw new Error(
@@ -600,23 +713,37 @@ export async function appendRegistroRow(env, report) {
     report.id,
     report.fecha,
     report.transcripcion,
+    report.tienda,
+    report.reportadoPor || 'Sin usuario asignado',
     report.resumen,
     pasosJoined,
-    report.tienda,
-    report.supervisorTienda,
+    report.ceco || '',
     report.ciudad || '',
-    report.correo || '',
+    report.regional || '',
+    report.segmento || '',
+    report.formato || '',
+    report.supervisorTienda,
     report.gerente || '',
-    report.operador || '',
+    report.correo || '',
   ];
 
-  const range = `${env.registroSheetName}!A:K`;
-  const url =
+  // Determina la próxima fila libre usando únicamente la columna A (ID) para evitar que
+  // `:append` desplace los datos a columnas derechas si existen celdas residuales en B..O.
+  const colARows = await readSheetValues(env, `${env.registroSheetName}!A:A`);
+  let lastFilledRow = 1; // La fila 1 se reserva siempre para encabezados (A1:O1).
+  for (let i = 0; i < colARows.length; i++) {
+    if (String(colARows[i]?.[0] ?? '').trim()) {
+      lastFilledRow = i + 1;
+    }
+  }
+  const targetRow = Math.max(2, lastFilledRow + 1);
+  const targetRange = `${env.registroSheetName}!A${targetRow}:O${targetRow}`;
+  const updateUrl =
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.googleSheetsId)}` +
-    `/values/${encodeURIComponent(range)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+    `/values/${encodeURIComponent(targetRange)}?valueInputOption=USER_ENTERED`;
 
-  const response = await fetch(url, {
-    method: 'POST',
+  let response = await fetch(updateUrl, {
+    method: 'PUT',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
@@ -624,7 +751,26 @@ export async function appendRegistroRow(env, report) {
     body: JSON.stringify({ values: [rowValues] }),
   });
 
-  const payload = await response.json();
+  let payload = await response.json();
+
+  // Si la hoja alcanzó su tope físico de filas, usa `:append` anclado en `!A:A` para expandirla.
+  if (!response.ok && /exceeds grid limits/i.test(String(payload?.error?.message || ''))) {
+    const appendRange = `${env.registroSheetName}!A:A`;
+    const appendUrl =
+      `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(env.googleSheetsId)}` +
+      `/values/${encodeURIComponent(appendRange)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+
+    response = await fetch(appendUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ values: [rowValues] }),
+    });
+    payload = await response.json();
+  }
+
   if (!response.ok) {
     throw new Error(
       `Error guardando en "${env.registroSheetName}" (${response.status}): ${payload?.error?.message || 'Verifica permiso de Editor para la Cuenta de Servicio.'}`,
@@ -645,10 +791,14 @@ export async function callGeminiAudio(env, { audioBase64, mimeType, fileName }, 
   const storeCatalogLines =
     storeDirectory.length > 0
       ? storeDirectory
-          .slice(0, 800)
+          .slice(0, 1000)
           .map((entry) => {
             const contextParts = [
+              entry.ceco ? `CECO ${entry.ceco}` : '',
               entry.ciudad,
+              entry.regional,
+              entry.segmento,
+              entry.formato,
               entry.operador && entry.operador.toLowerCase() !== 'propia' ? entry.operador : '',
             ].filter(Boolean);
             return contextParts.length > 0
@@ -660,17 +810,17 @@ export async function callGeminiAudio(env, { audioBase64, mimeType, fileName }, 
 
   const catalogInstruction = storeCatalogLines
     ? `
-CATÁLOGO OFICIAL DE TIENDAS JUAN VALDEZ (obtenido de la pestaña "${env.supervisorsSheetName}" de Google Sheets, con ciudad y operador de referencia cuando aplica):
+CATÁLOGO OFICIAL DE PUNTOS OPERATIVOS JUAN VALDEZ (pestaña "${env.supervisorsSheetName}" de Google Sheets, con CECO, ciudad, regional, segmento y formato):
 ${storeCatalogLines}
 
-REGLA CRÍTICA PARA IDENTIFICAR LA TIENDA ("tienda"):
-- Escucha atentamente si el hablante menciona una tienda, sede, centro comercial, aeropuerto, ciudad o punto de venta de Juan Valdez (por ejemplo: dice "Aeropuerto Cúcuta 2" -> "TJV AEROP CUCUTA 2"; dice "Diagonal Santander" -> "TJV DIAGONAL SANTAN"; dice "Cineco Molinos en Medellín" -> "CINECO MOLINOS MEDELLIN"; dice "Ventura" -> "TJV VENTURA").
-- Si la tienda mencionada coincide con alguna del catálogo oficial (aunque omitan prefijos como TJV/TVJ/Tienda/Juan Valdez, mencionen la ciudad o tengan ligeras variaciones ortográficas/abreviaturas), devuelve ÚNICAMENTE el código/nombre oficial exacto antes del paréntesis (ej. "TJV AEROP CUCUTA 2", sin incluir la ciudad entre paréntesis).
-- Si mencionan una tienda que NO está en el catálogo, devuelve el nombre de la tienda tal como se dijo en el audio.
-- Si NO se menciona ninguna tienda en el audio, devuelve EXACTAMENTE: "Sin tienda mencionada". Nunca inventes ni asumas una tienda.`
+REGLA CRÍTICA PARA IDENTIFICAR EL PUNTO OPERATIVO ("tienda"):
+- Escucha atentamente si el hablante menciona una tienda, punto operativo, código CECO (centro de costo), centro comercial, aeropuerto o ciudad (por ejemplo: "Aeropuerto Cúcuta 2" o "4111326" -> "TJV AEROP CUCUTA 2"; "Diagonal Santander" -> "TJV DIAGONAL SANTAN"; "Cineco Molinos" -> "CINECO MOLINOS MEDELLIN").
+- Si el punto operativo o código CECO mencionado coincide con alguno del catálogo oficial (aunque omitan prefijos como TJV/TVJ/Tienda/Juan Valdez o tengan variaciones ortográficas/abreviaturas), devuelve ÚNICAMENTE el nombre/código oficial exacto antes del paréntesis (ej. "TJV AEROP CUCUTA 2", sin incluir CECO ni ciudad entre paréntesis).
+- Si mencionan un punto operativo que NO está en el catálogo, devuelve el nombre tal como se dijo en el audio.
+- Si NO se menciona ningún punto operativo o tienda en el audio, devuelve EXACTAMENTE: "Sin tienda mencionada". Nunca inventes ni asumas una tienda.`
     : `
-REGLA CRÍTICA PARA IDENTIFICAR LA TIENDA ("tienda"):
-- Extrae el nombre exacto de la tienda Juan Valdez mencionada en el audio.
+REGLA CRÍTICA PARA IDENTIFICAR EL PUNTO OPERATIVO ("tienda"):
+- Extrae el nombre exacto de la tienda o punto operativo Juan Valdez mencionado en el audio.
 - Si NO se menciona ninguna tienda en el audio, devuelve EXACTAMENTE: "Sin tienda mencionada".`;
 
   const systemInstruction = `Eres el agente de Inteligencia Artificial oficial del Área de Sostenibilidad de Procafecol S.A. (Juan Valdez®).

@@ -1,8 +1,9 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import {
   AudioInputData,
   SustainabilityReport,
 } from '../models/sustainability.models';
+import { UserSessionService } from './user-session.service';
 
 /**
  * Límite de 4 MB crudos (~5.3 MB codificados en Base64) para mantenerse
@@ -32,6 +33,8 @@ interface AnalyzeStreamEvent {
  */
 @Injectable({ providedIn: 'root' })
 export class GeminiAudioService {
+  private readonly userSession = inject(UserSessionService);
+
   /**
    * Envía el audio a `/api/analyze` consumiendo el stream de progreso en vivo para
    * evitar timeouts de gateway (502) en grabaciones de larga duración.
@@ -47,6 +50,7 @@ export class GeminiAudioService {
     }
 
     const audioBase64 = await this.blobToBase64(audio.blob);
+    const activeUser = this.userSession.selectedUser();
 
     let response: Response;
     try {
@@ -59,6 +63,8 @@ export class GeminiAudioService {
           fileName: audio.fileName,
           durationSeconds: audio.durationSeconds,
           timeZone: this.resolveBrowserTimeZone(),
+          reportedBy: activeUser?.nombre || '',
+          reportedByRole: activeUser?.cargo || '',
         }),
       });
     } catch (err) {

@@ -40,17 +40,17 @@
         <div class="alert alert-error">{{ sheetErr }}</div>
       }
 
-      <!-- Simulador interactivo del algoritmo de emparejamiento difuso Tienda -> Supervisor -->
+      <!-- Simulador interactivo del algoritmo de emparejamiento difuso Tienda / CECO -> Supervisor -->
       <div class="tester-box">
         <div class="field-group tester-input">
-          <label class="field-label" for="storeTester">Probar búsqueda de tienda → supervisor</label>
+          <label class="field-label" for="storeTester">Probar búsqueda por tienda o CECO → supervisor</label>
           <input
             id="storeTester"
             class="field-input"
             type="text"
             [ngModel]="testStoreInput()"
             (ngModelChange)="testStoreInput.set($event)"
-            placeholder="Ej: Aeropuerto Cúcuta 2, Diagonal Santander, Cineco Molinos..."
+            placeholder="Ej: 4111326, Aeropuerto Cúcuta 2, Diagonal Santander, Cineco Molinos..."
           />
         </div>
         @if (testLookupResult(); as res) {
@@ -64,8 +64,20 @@
                   ({{ (res.matchConfidence * 100).toFixed(0) }}%)
                 }
               </span>
+              @if (res.ceco) {
+                <span class="badge badge-neutral mono">CECO {{ res.ceco }}</span>
+              }
               @if (res.ciudad) {
                 <span class="badge badge-neutral">{{ res.ciudad }}</span>
+              }
+              @if (res.regional) {
+                <span class="badge badge-neutral">{{ res.regional }}</span>
+              }
+              @if (res.segmento) {
+                <span class="badge badge-neutral">{{ res.segmento }}</span>
+              }
+              @if (res.formato) {
+                <span class="badge badge-neutral">{{ res.formato }}</span>
               }
               @if (res.operador) {
                 <span class="badge badge-neutral">{{ res.operador }}</span>
@@ -90,7 +102,7 @@
           type="search"
           [ngModel]="searchTerm()"
           (ngModelChange)="searchTerm.set($event)"
-          placeholder="Filtrar por tienda, ciudad, supervisor, gerente u operador..."
+          placeholder="Filtrar por CECO, tienda, regional, segmento, formato, supervisor o ciudad..."
         />
         <span class="badge badge-neutral">
           {{ filteredEntries().length }} de {{ sheetsService.entries().length }} tiendas
@@ -103,11 +115,15 @@
             <thead>
               <tr>
                 <th>#</th>
+                <th>CECO</th>
                 <th>Tienda</th>
-                <th>Supervisor</th>
                 <th>Ciudad</th>
-                <th>Correo</th>
+                <th>Regional</th>
+                <th>Segmento</th>
+                <th>Formato ICG</th>
+                <th>Supervisor</th>
                 <th>Gerente</th>
+                <th>Correo</th>
                 <th>Operador</th>
               </tr>
             </thead>
@@ -115,11 +131,15 @@
               @for (item of filteredEntries(); track item.tienda; let idx = $index) {
                 <tr>
                   <td class="mono muted-cell">{{ idx + 1 }}</td>
+                  <td class="mono">{{ item.ceco || '—' }}</td>
                   <td><strong>{{ item.tienda }}</strong></td>
-                  <td>{{ item.supervisor }}</td>
                   <td>{{ item.ciudad || '—' }}</td>
-                  <td class="mail-wrap">{{ item.correo || '—' }}</td>
+                  <td>{{ item.regional || '—' }}</td>
+                  <td>{{ item.segmento || '—' }}</td>
+                  <td>{{ item.formato || '—' }}</td>
+                  <td>{{ item.supervisor }}</td>
                   <td>{{ item.gerente || '—' }}</td>
+                  <td class="mail-wrap">{{ item.correo || '—' }}</td>
                   <td>{{ item.operador || '—' }}</td>
                 </tr>
               }

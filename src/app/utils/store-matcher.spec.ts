@@ -160,6 +160,87 @@ describe('store-matcher', () => {
     expect(reports[0].operador).toBe('Cine Colombia');
   });
 
+  it('parses 10-column Supervisores rows (CECO .. OPERADOR) and resolves matches by store name or CECO', () => {
+    const csv10Cols = `CECO,TIENDA,CIUDAD,Regional,SEGMENTO ,FORMATO ICG,SUPERVISOR,GERENTE,CORREO,OPERADOR
+4111326,TJV AEROP CUCUTA 2,Cúcuta,Antioquia/ Santander,AEROPUERTO Y TERMINAL,BARRA,Walter Tolosa,Diego Muñoz,aeropuertocucuta2.jv@juanvaldezcafe.com,Propia
+4111317,TJV DIAGONAL SANTAN,Cúcuta,Antioquia/ Santander,CENTRO COMERCIAL,BARRA,Walter Tolosa,Diego Muñoz,diagonalsantander.jv@juanvaldezcafe.com,Propia
+`;
+    const entries = mapRowsToStoreSupervisors(parseCsvMatrix(csv10Cols));
+    expect(entries.length).toBe(2);
+    expect(entries[0].ceco).toBe('4111326');
+    expect(entries[0].regional).toBe('Antioquia/ Santander');
+    expect(entries[0].segmento).toBe('AEROPUERTO Y TERMINAL');
+    expect(entries[0].formato).toBe('BARRA');
+
+    const byName = lookupSupervisorInDirectory('Aeropuerto Cúcuta 2', entries, true);
+    expect(byName.status).toBe('matched');
+    expect(byName.ceco).toBe('4111326');
+    expect(byName.regional).toBe('Antioquia/ Santander');
+    expect(byName.segmento).toBe('AEROPUERTO Y TERMINAL');
+    expect(byName.formato).toBe('BARRA');
+
+    const byCeco = lookupSupervisorInDirectory('punto 4111317', entries, true);
+    expect(byCeco.status).toBe('matched');
+    expect(byCeco.matchedSheetStoreName).toBe('TJV DIAGONAL SANTAN');
+    expect(byCeco.ceco).toBe('4111317');
+  });
+
+  it('maps 15-column Registro rows (A:O) accurately without confusing TRANSCRIPCIÓN and RESUMEN', () => {
+    const rows = [
+      [
+        'ID',
+        'FECHA',
+        'TRANSCRIPCIÓN',
+        'PUNTO OPERATIVO',
+        'QUIÉN REPORTA LA NOVEDAD',
+        'RESUMEN DE LA TRANSCRIPCIÓN',
+        'PASOS SUGERIDOS (IA)',
+        'CENTRO DE COSTO',
+        'CIUDAD',
+        'REGIONAL',
+        'SEGMENTO ',
+        'FORMATO',
+        'SUPERVISOR',
+        'GERENTE',
+        'CORREO TIENDA',
+      ],
+      [
+        'JV-SOST-20261214-002',
+        '2026/12/14:21:10:00',
+        'Transcripción literal completa del reporte en Cúcuta.',
+        'TJV AEROP CUCUTA 2',
+        'Yeferson Alejandro Acosta Millan',
+        'Resumen ejecutivo de sostenibilidad.',
+        '1. Entregar bolsas verdes\n2. Medir borra',
+        '4111326',
+        'Cúcuta',
+        'Antioquia/ Santander',
+        'AEROPUERTO Y TERMINAL',
+        'BARRA',
+        'Walter Tolosa',
+        'Diego Muñoz',
+        'aeropuertocucuta2.jv@juanvaldezcafe.com',
+      ],
+    ];
+
+    const reports = mapRowsToRegistroReports(rows);
+    expect(reports.length).toBe(1);
+    expect(reports[0].id).toBe('JV-SOST-20261214-002');
+    expect(reports[0].transcripcion).toBe('Transcripción literal completa del reporte en Cúcuta.');
+    expect(reports[0].resumen).toBe('Resumen ejecutivo de sostenibilidad.');
+    expect(reports[0].tienda).toBe('TJV AEROP CUCUTA 2');
+    expect(reports[0].reportadoPor).toBe('Yeferson Alejandro Acosta Millan');
+    expect(reports[0].siguientesPasos).toEqual(['Entregar bolsas verdes', 'Medir borra']);
+    expect(reports[0].ceco).toBe('4111326');
+    expect(reports[0].ciudad).toBe('Cúcuta');
+    expect(reports[0].regional).toBe('Antioquia/ Santander');
+    expect(reports[0].segmento).toBe('AEROPUERTO Y TERMINAL');
+    expect(reports[0].formato).toBe('BARRA');
+    expect(reports[0].supervisorTienda).toBe('Walter Tolosa');
+    expect(reports[0].gerente).toBe('Diego Muñoz');
+    expect(reports[0].correo).toBe('aeropuertocucuta2.jv@juanvaldezcafe.com');
+  });
+
   it('extracts Spreadsheet ID from full Google Sheets URL', () => {
     expect(
       extractSpreadsheetId(

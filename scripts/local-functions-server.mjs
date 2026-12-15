@@ -9,11 +9,13 @@ import { loadServerEnv } from '../netlify/functions/lib/env-loader.mjs';
 import { jsonResponse } from '../netlify/functions/lib/sustainability-core.mjs';
 import registroHandler from '../netlify/functions/registro.mjs';
 import supervisoresHandler from '../netlify/functions/supervisores.mjs';
+import usuariosHandler from '../netlify/functions/usuarios.mjs';
 
 /** Mapa de rutas locales que replica las redirecciones `/api/*` de `netlify.toml`. */
 const ROUTES = new Map([
   ['/api/health', healthHandler],
   ['/api/supervisores', supervisoresHandler],
+  ['/api/usuarios', usuariosHandler],
   ['/api/registro', registroHandler],
   ['/api/analyze', analyzeHandler],
 ]);

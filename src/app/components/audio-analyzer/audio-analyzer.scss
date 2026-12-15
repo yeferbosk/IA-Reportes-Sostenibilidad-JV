@@ -48,6 +48,7 @@
 }
 
 .mic-ring-outer {
+  position: relative;
   padding: 14px;
   border-radius: 50%;
   background: var(--jv-red-soft);
@@ -67,7 +68,7 @@
   gap: 8px;
   cursor: pointer;
   box-shadow: 0 14px 32px rgba(215, 0, 33, 0.34);
-  transition: transform 0.16s ease, background-color 0.16s ease;
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.08s ease-out;
 
   @media (min-width: 640px) {
     width: 184px;
@@ -198,26 +199,6 @@
 .audio-player,
 .send-btn {
   width: 100%;
-}
-
-.demo-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--jv-border);
-}
-
-.demo-caption {
-  font-size: 0.76rem;
-  color: var(--jv-ink-muted);
-}
-
-.demo-actions {
-  display: flex;
-  gap: 6px;
 }
 
 // Tarjeta de ficha estructurada devuelta por Gemini + Google Sheets (campos en cuadrícula 1->2 cols)
