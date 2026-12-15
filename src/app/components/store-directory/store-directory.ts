@@ -27,18 +27,22 @@ export class StoreDirectoryComponent {
     null,
   );
 
-  /** Entradas de `Supervisores` filtradas por tienda, supervisor, ciudad, correo, gerente u operador. */
+  /** Entradas de `Supervisores` filtradas por CECO, tienda, regional, segmento, formato, supervisor, gerente o ciudad. */
   protected readonly filteredEntries = computed(() => {
     const q = this.searchTerm().trim().toLowerCase();
     const list = this.sheetsService.entries();
     if (!q) return list;
     return list.filter(
       (item) =>
+        item.ceco.toLowerCase().includes(q) ||
         item.tienda.toLowerCase().includes(q) ||
-        item.supervisor.toLowerCase().includes(q) ||
         item.ciudad.toLowerCase().includes(q) ||
-        item.correo.toLowerCase().includes(q) ||
+        item.regional.toLowerCase().includes(q) ||
+        item.segmento.toLowerCase().includes(q) ||
+        item.formato.toLowerCase().includes(q) ||
+        item.supervisor.toLowerCase().includes(q) ||
         item.gerente.toLowerCase().includes(q) ||
+        item.correo.toLowerCase().includes(q) ||
         item.operador.toLowerCase().includes(q),
     );
   });
