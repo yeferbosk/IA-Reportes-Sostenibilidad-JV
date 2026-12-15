@@ -14,7 +14,7 @@ import {
 import { ConfigService } from './config.service';
 
 /** Clave de persistencia local para el directorio de supervisores (caché offline). */
-const DIRECTORY_CACHE_KEY = 'jv_sost_directory_cache_v6';
+const DIRECTORY_CACHE_KEY = 'jv_sost_directory_cache_v7';
 
 /** Estructura serializada en `localStorage` para el directorio `Supervisores`. */
 interface CachedDirectory {

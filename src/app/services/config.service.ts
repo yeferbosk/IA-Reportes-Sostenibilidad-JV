@@ -15,6 +15,7 @@ export interface ServerHealthStatus {
   googleSheetsId: string;
   supervisorsSheetName: string;
   registroSheetName: string;
+  usersSheetName: string;
 }
 
 /**
@@ -36,6 +37,7 @@ export class ConfigService {
     googleSheetsId: '',
     supervisorsSheetName: '',
     registroSheetName: '',
+    usersSheetName: '',
   });
 
   private readonly _healthLoaded = signal(false);
